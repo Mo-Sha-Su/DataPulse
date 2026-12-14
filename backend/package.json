@@ -12,6 +12,7 @@
     "start": "NODE_ENV=production node dist/server.cjs",
     "test": "vitest run",
     "lint": "tsc --noEmit",
+    "make-admin": "tsx scripts/make-admin.ts",
     "clean": "rm -rf dist"
   },
   "dependencies": {

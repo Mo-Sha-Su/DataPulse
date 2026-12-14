@@ -40,6 +40,8 @@ export const PricingPage: React.FC<Props> = ({ currentUser, onNavigate }) => {
         t('pricingPlanFreeF5'),
         t('pricingPlanFreeF6'),
         t('pricingPlanFreeF7'),
+        t('pricingPlanFreeF8'),
+        t('pricingPlanFreeF9'),
       ],
       ctaText: t('pricingPlanFreeCta'),
       popular: false,

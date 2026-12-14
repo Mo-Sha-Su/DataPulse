@@ -189,8 +189,10 @@ export const TopToolbar: React.FC<Props> = ({
     }
   };
 
+  const hasOpenHeaderOverlay = activeMenu !== null || showMobileMenu || showCanvasPopover;
+
   return (
-    <header className="relative z-30 bg-white border-b border-slate-200 select-none shadow-xs text-slate-800">
+    <header className={`relative ${hasOpenHeaderOverlay ? 'z-[1300]' : 'z-30'} bg-white border-b border-slate-200 select-none shadow-xs text-slate-800`}>
       {/* ROW 1: DESKTOP APPLICATION MENU BAR & REPORT METADATA */}
       <div className="h-10 px-2.5 sm:px-4 flex items-center justify-between border-b border-slate-100 text-xs gap-2 min-w-0">
         {/* Left: Brand + Command Menu Bar */}
@@ -210,7 +212,7 @@ export const TopToolbar: React.FC<Props> = ({
             </button>
 
             {showMobileMenu && (
-              <div className="fixed top-10 start-2 w-[min(20rem,calc(100vw-1rem))] max-h-[75dvh] overflow-y-auto bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 p-2 space-y-2 text-xs text-slate-800">
+              <div data-dropdown="true" className="fixed top-10 start-2 w-[min(20rem,calc(100vw-1rem))] max-h-[75dvh] overflow-y-auto bg-white border border-slate-200 rounded-2xl shadow-2xl p-2 space-y-2 text-xs text-slate-800">
                 <div className="px-2 pt-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">{t('menuFile')}</div>
                 <div className="space-y-0.5">
                   {onNewDashboard && (
@@ -252,9 +254,6 @@ export const TopToolbar: React.FC<Props> = ({
                     </button>
                     <button type="button" onClick={() => { onAddWidget?.('textbox'); setShowMobileMenu(false); }} className="text-start px-2.5 py-2 rounded-lg flex items-center gap-1.5 hover:bg-slate-100 cursor-pointer truncate">
                       <Type className="w-3.5 h-3.5 text-amber-600 shrink-0" /> <span className="truncate">{t('richTextBlock')}</span>
-                    </button>
-                    <button type="button" onClick={() => { onAddWidget?.('forecast'); setShowMobileMenu(false); }} className="text-start px-2.5 py-2 rounded-lg flex items-center gap-1.5 hover:bg-slate-100 cursor-pointer truncate">
-                      <TrendingUp className="w-3.5 h-3.5 text-sky-600 shrink-0" /> <span className="truncate">{t('insertForecastChart')}</span>
                     </button>
                   </div>
                 </div>
@@ -311,7 +310,7 @@ export const TopToolbar: React.FC<Props> = ({
                 {t('menuFile')}
               </button>
               {activeMenu === 'file' && (
-                <div className="absolute top-full start-0 mt-1 w-56 bg-white border border-slate-200 rounded-xl shadow-xl z-50 p-1 text-xs text-slate-800 animate-in fade-in duration-100">
+                <div data-dropdown="true" className="absolute top-full start-0 mt-1 w-56 bg-white border border-slate-200 rounded-xl shadow-xl p-1 text-xs text-slate-800 animate-in fade-in duration-100">
                   {onNewDashboard && (
                     <button
                       type="button"
@@ -456,7 +455,7 @@ export const TopToolbar: React.FC<Props> = ({
                 {t('menuEdit')}
               </button>
               {activeMenu === 'edit' && (
-                <div className="absolute top-full start-0 mt-1 w-56 bg-white border border-slate-200 rounded-xl shadow-xl z-50 p-1 text-xs text-slate-800 animate-in fade-in duration-100">
+                <div data-dropdown="true" className="absolute top-full start-0 mt-1 w-56 bg-white border border-slate-200 rounded-xl shadow-xl p-1 text-xs text-slate-800 animate-in fade-in duration-100">
                   <button
                     type="button"
                     disabled={!canUndo}
@@ -572,7 +571,7 @@ export const TopToolbar: React.FC<Props> = ({
                 {t('menuView')}
               </button>
               {activeMenu === 'view' && (
-                <div className="absolute top-full start-0 mt-1 w-56 bg-white border border-slate-200 rounded-xl shadow-xl z-50 p-1 text-xs text-slate-800 animate-in fade-in duration-100">
+                <div data-dropdown="true" className="absolute top-full start-0 mt-1 w-56 bg-white border border-slate-200 rounded-xl shadow-xl p-1 text-xs text-slate-800 animate-in fade-in duration-100">
                   <button
                     type="button"
                     onClick={() => {
@@ -678,7 +677,7 @@ export const TopToolbar: React.FC<Props> = ({
                 {t('menuInsert')}
               </button>
               {activeMenu === 'insert' && (
-                <div className="absolute top-full start-0 mt-1 w-56 bg-white border border-slate-200 rounded-xl shadow-xl z-50 p-1 text-xs text-slate-800 animate-in fade-in duration-100">
+                <div data-dropdown="true" className="absolute top-full start-0 mt-1 w-56 bg-white border border-slate-200 rounded-xl shadow-xl p-1 text-xs text-slate-800 animate-in fade-in duration-100">
                   <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                     {t('insertWidgets')}
                   </div>
@@ -727,16 +726,6 @@ export const TopToolbar: React.FC<Props> = ({
                     <Box className="w-4 h-4 text-cyan-600" /> {t('scatter3dGraph')}
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onAddWidget?.('forecast');
-                      setActiveMenu(null);
-                    }}
-                    className="w-full text-start px-3 py-1.5 rounded-lg flex items-center gap-2 hover:bg-slate-100 text-slate-700 hover:text-slate-900 transition-colors cursor-pointer"
-                  >
-                    <TrendingUp className="w-4 h-4 text-sky-600" /> {t('insertForecastChart')}
-                  </button>
 
                   <div className="my-1 border-t border-slate-100" />
 
@@ -771,7 +760,7 @@ export const TopToolbar: React.FC<Props> = ({
                 {t('menuFormat')}
               </button>
               {activeMenu === 'format' && (
-                <div className="absolute top-full start-0 mt-1 w-64 bg-white border border-slate-200 rounded-xl shadow-xl z-50 p-1 text-xs text-slate-800 animate-in fade-in duration-100">
+                <div data-dropdown="true" className="absolute top-full start-0 mt-1 w-64 bg-white border border-slate-200 rounded-xl shadow-xl p-1 text-xs text-slate-800 animate-in fade-in duration-100">
                   <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                     {projectType === 'report' ? t('printableReportTitle') : t('canvasPreset')}
                   </div>
@@ -864,7 +853,7 @@ export const TopToolbar: React.FC<Props> = ({
                 {t('menuHelp')}
               </button>
               {activeMenu === 'help' && (
-                <div className="absolute top-full start-0 mt-1 w-52 bg-white border border-slate-200 rounded-xl shadow-xl z-50 p-1 text-xs text-slate-800 animate-in fade-in duration-100">
+                <div data-dropdown="true" className="absolute top-full start-0 mt-1 w-52 bg-white border border-slate-200 rounded-xl shadow-xl p-1 text-xs text-slate-800 animate-in fade-in duration-100">
                   <button
                     type="button"
                     onClick={() => {
@@ -1254,7 +1243,7 @@ export const TopToolbar: React.FC<Props> = ({
 
             {/* Canvas Popover */}
             {showCanvasPopover && (
-              <div className="fixed sm:absolute top-22 sm:top-10 end-2 sm:end-0 w-[min(22rem,calc(100vw-1rem))] max-h-[calc(100dvh-6.5rem)] overflow-y-auto p-4 bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 text-xs space-y-3.5 text-slate-800">
+              <div data-dropdown="true" className="fixed sm:absolute top-22 sm:top-10 end-2 sm:end-0 w-[min(22rem,calc(100vw-1rem))] max-h-[calc(100dvh-6.5rem)] overflow-y-auto p-4 bg-white border border-slate-200 rounded-2xl shadow-2xl text-xs space-y-3.5 text-slate-800">
                 <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                   <div className="flex items-center gap-2 min-w-0">
                     <Maximize2 className="w-4 h-4 text-sky-600 shrink-0" />

@@ -6,13 +6,13 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { AuthenticatedRequest } from '../types';
 import { asyncHandler, validate } from '../middleware/errors';
-import { requireAuth } from '../middleware/auth';
+import { extractToken, requireAuth } from '../middleware/auth';
 import { loginSchema, registerSchema } from '../schemas';
 import { burnPasswordCheck, hashPassword, verifyPassword } from '../lib/password';
 import { signToken } from '../lib/tokens';
 import { clearSessionCookie, setSessionCookie } from '../lib/session';
-import { createUser, findByEmailWithHash, updatePasswordHash } from '../repositories/users';
-import { unauthorized } from '../lib/errors';
+import { createUser, findByEmailWithHash, updateLastLogin, updatePasswordHash } from '../repositories/users';
+import { forbidden, unauthorized } from '../lib/errors';
 
 const router = Router();
 
@@ -26,7 +26,7 @@ router.post(
       firstName: b.first_name || b.email.split('@')[0],
       lastName: b.last_name || '',
       passwordHash: await hashPassword(b.password),
-      role: b.role || 'Analyst',
+      role: b.role || 'analyst',
     });
     const token = signToken(user.id);
     setSessionCookie(res, token);
@@ -46,7 +46,9 @@ router.post(
     }
     const result = await verifyPassword(password, found.hash);
     if (!result.ok) throw unauthorized('Invalid email or password');
+    if (found.user.status === 'suspended') throw forbidden('Account suspended');
     if (result.needsRehash) await updatePasswordHash(found.user.id, await hashPassword(password));
+    await updateLastLogin(found.user.id);
     const token = signToken(found.user.id);
     setSessionCookie(res, token);
     res.json({ success: true, user: found.user, token, message: 'Login successful' });
@@ -61,7 +63,13 @@ router.post('/logout', (_req, res) => {
 
 router.get(
   '/me',
-  requireAuth,
+  (req: AuthenticatedRequest, res, next) => {
+    if (!extractToken(req)) {
+      res.json({ success: true, user: null });
+      return;
+    }
+    requireAuth(req, res, next);
+  },
   asyncHandler<AuthenticatedRequest>(async (req, res) => {
     res.json({ success: true, user: req.user });
   })

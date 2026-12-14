@@ -8,6 +8,7 @@ const API_URL = '/api';
  * database-backed `/api/auth/me` endpoint on every page load.
  */
 let currentUser: User | null = null;
+let sessionCheck: Promise<User | null> | null = null;
 
 export const getCurrentUser = (): User | null => currentUser;
 
@@ -21,21 +22,29 @@ export const setCurrentUser = (user: User | null) => {
 };
 
 /** Asks the server who we are (validates the cookie against the database). */
-export const fetchSessionUser = async (): Promise<User | null> => {
-  try {
-    const res = await fetch(`${API_URL}/auth/me`, { credentials: 'same-origin' });
-    if (res.ok) {
-      const data = await res.json();
-      if (data.success && data.user) {
-        currentUser = data.user;
-        return currentUser;
+export const fetchSessionUser = (): Promise<User | null> => {
+  if (sessionCheck) return sessionCheck;
+
+  sessionCheck = (async () => {
+    try {
+      const res = await fetch(`${API_URL}/auth/me`, { credentials: 'same-origin' });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && data.user) {
+          currentUser = data.user;
+          return currentUser;
+        }
       }
+    } catch (e) {
+      console.warn('Session check failed:', e);
     }
-  } catch (e) {
-    console.warn('Session check failed:', e);
-  }
-  currentUser = null;
-  return null;
+    currentUser = null;
+    return null;
+  })().finally(() => {
+    sessionCheck = null;
+  });
+
+  return sessionCheck;
 };
 
 export const SESSION_EXPIRED_EVENT = 'datapulse:session-expired';

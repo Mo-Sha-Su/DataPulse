@@ -66,6 +66,10 @@ export function applyFilters(
   );
 }
 
+export function filtersForWidget(filters: DataFilter[] | undefined, widgetId: string): DataFilter[] {
+  return (filters || []).filter((filter) => !filter.widgetId || filter.widgetId === widgetId);
+}
+
 export function formatNumber(
   value: number,
   format: NumberFormatType = 'number',

@@ -8,14 +8,14 @@ import { Button, Card, EmptyState, Modal, PageHeader, StatCard, cx } from '../ui
 import { DatasetImportModal } from '../components/Import/DatasetImportModal';
 import { useLanguage } from '../i18n/LanguageContext';
 import {
-  Database, Search, Table, UploadCloud, Trash2, LayoutGrid, Clock, BarChart3, Wand2, FlaskConical, AlertTriangle, TrendingUp,
+  Database, Search, Table, UploadCloud, Trash2, LayoutGrid, Clock, BarChart3, Wand2, FlaskConical, AlertTriangle,
 } from 'lucide-react';
 
 interface Props {
   currentUser: User | null;
   globalDatasets: Dataset[];
   onLogout: () => void;
-  onNavigate: (page: 'home' | 'login' | 'signup' | 'dashboard_hub' | 'bench' | 'sample_graphs' | 'data_hub' | 'forecasts', dashboardId?: string) => void;
+  onNavigate: (page: 'home' | 'login' | 'signup' | 'dashboard_hub' | 'bench' | 'sample_graphs' | 'data_hub', dashboardId?: string) => void;
   onOpenDataCleaning: (datasetId: string) => void;
   onInspectDataset: (dataset: Dataset) => void;
   onAddGlobalDataset: (newDataset: Dataset) => void;
@@ -224,6 +224,8 @@ export const DataHubPage: React.FC<Props> = ({
           setImportFile(null);
         }}
         initialFile={importFile}
+        plan={currentUser?.plan || 'basic'}
+        existingDatasetCount={globalDatasets.length}
         onDatasetImported={(saved) => {
           onAddGlobalDataset(saved);
         }}
@@ -360,15 +362,6 @@ const DatasetCard: React.FC<CardProps> = ({ ds, onOpenDataCleaning, onInspectDat
       <div className="px-4 py-3 border-t border-slate-100 flex flex-wrap items-center gap-2 bg-slate-50/60 rounded-b-2xl">
         <Button variant="primary" size="sm" className="flex-1 min-w-[130px]" onClick={() => onOpenDataCleaning(ds.id)} title={t('openInDataLab')} icon={<FlaskConical className="w-3.5 h-3.5" />}>
           {t('openInDataLab')}
-        </Button>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => window.dispatchEvent(new CustomEvent('datapulse:open-forecast', { detail: { datasetId: ds.id } }))}
-          title={t('fcOpenFromDataHub')}
-          icon={<TrendingUp className="w-3.5 h-3.5 text-sky-600" />}
-        >
-          {t('dhActionForecast')}
         </Button>
         <Button
           variant="secondary"

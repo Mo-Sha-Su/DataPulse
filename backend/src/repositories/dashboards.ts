@@ -8,7 +8,8 @@ import { toJson } from '../lib/json';
 import { toIsoTimestamp } from '../lib/dates';
 import { resolveDbId } from '../lib/ids';
 import { syncDashboardModel } from './models';
-import { notFound } from '../lib/errors';
+import { forbidden, notFound } from '../lib/errors';
+import { BASIC_PLAN_LIMITS, has3dWidget, isBasicPlan, isReportDashboard } from '../lib/planLimits';
 
 /**
  * A dashboard references datasets, it does not own their rows: those live once, in the `datasets` table.
@@ -59,9 +60,30 @@ export async function getDashboard(workspaceId: string, id: string) {
   return rows[0] ? toApi(rows[0]) : null;
 }
 
-export async function upsertDashboard(workspaceId: string, d: Record<string, any>) {
+export async function upsertDashboard(workspaceId: string, d: Record<string, any>, plan = 'basic') {
   const { dbId, clientId } = resolveDbId(workspaceId, String(d.id));
   return tx(async (c) => {
+    if (isBasicPlan(plan)) {
+      await c.query('SELECT pg_advisory_xact_lock(hashtext($1), $2)', [workspaceId, 8512]);
+      const current = await c.query(
+        `SELECT id, payload, canvas_state FROM dashboards WHERE workspace_id = $1::uuid`,
+        [workspaceId]
+      );
+      const existing = current.rows.some((row) => String(row.id) === dbId);
+      if (!existing) {
+        const sameTypeCount = current.rows.filter((row) => isReportDashboard({
+          ...(row.payload && typeof row.payload === 'object' ? row.payload : {}),
+          canvas: row.canvas_state || {},
+        }) === isReportDashboard(d)).length;
+        const limit = isReportDashboard(d) ? BASIC_PLAN_LIMITS.reports : BASIC_PLAN_LIMITS.dashboards;
+        if (sameTypeCount >= limit) {
+          throw forbidden(`Basic plan allows up to ${limit} ${isReportDashboard(d) ? 'reports' : 'dashboards'}.`);
+        }
+      }
+      if (has3dWidget(d.widgets)) {
+        throw forbidden('3D charts are available on the Upgrade plan.');
+      }
+    }
     const res = await c.query(
       `INSERT INTO dashboards (id, workspace_id, client_id, name, description, thumbnail, used_for, filters, canvas_state, payload)
        VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8::json, $9::json, $10::jsonb)

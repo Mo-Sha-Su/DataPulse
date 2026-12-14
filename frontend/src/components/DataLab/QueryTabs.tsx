@@ -171,7 +171,8 @@ export const QueryTabs: React.FC<Props> = ({
         {menuOpen && (
           <div
             style={{ top: menuPos.top, left: menuPos.left }}
-            className="fixed w-56 max-w-[calc(100vw-1rem)] py-1 bg-lab-panel border border-lab-line-strong rounded-xl shadow-2xl z-50 animate-in fade-in zoom-in-95 duration-100"
+            data-dropdown="true"
+            className="fixed w-56 max-w-[calc(100vw-1rem)] py-1 bg-lab-panel border border-lab-line-strong rounded-xl shadow-2xl animate-in fade-in zoom-in-95 duration-100"
             role="menu"
           >
             <button

@@ -70,10 +70,12 @@ export function createApp(options?: CreateAppOptions): Express {
 
   app.use('/api', noStore);
   app.use('/api', crossSiteGuard);
+  app.use('/api/datasets', express.json({ limit: config.maxDatasetBodyBytes }));
   app.use('/api', express.json({ limit: config.maxBodyBytes }));
 
   if (!config.isTest) {
     app.use('/api', rateLimit({ ...limiterBase, windowMs: 15 * 60_000, limit: 3000 }));
+    app.use('/api/admin', rateLimit({ ...limiterBase, windowMs: 15 * 60_000, limit: 120 }));
     app.use('/api/auth/login', rateLimit({ ...limiterBase, windowMs: 15 * 60_000, limit: 10, skipSuccessfulRequests: true }));
     app.use('/api/auth/register', rateLimit({ ...limiterBase, windowMs: 60 * 60_000, limit: 10 }));
   }

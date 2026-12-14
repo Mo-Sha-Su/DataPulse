@@ -4,8 +4,6 @@ import { DataModelState } from '../../types/dataModel';
 import { processWidgetData } from '../../utils/dataProcessor';
 import { hasActiveDataModel, queryWidgetData } from '../../utils/semanticQueryEngine';
 import { useLanguage } from '../../i18n/LanguageContext';
-import { ForecastRecord } from '../../types/forecast';
-import { getForecastById, listForecasts } from '../../services/forecastService';
 import { HelpHint, SectionDisclosure } from '../../ui';
 import {
   X,
@@ -27,6 +25,8 @@ import {
   Network,
   TrendingUp,
   ExternalLink,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 
 interface Props {
@@ -35,6 +35,8 @@ interface Props {
   dataModel?: DataModelState;
   onUpdateWidgetConfig: (widgetId: string, updatedConfig: WidgetConfig) => void;
   onClose: () => void;
+  isCollapsed?: boolean;
+  onToggleCollapse?: () => void;
 }
 
 const PALETTE_PRESETS = [
@@ -73,61 +75,19 @@ export const RightConfigPanel: React.FC<Props> = ({
   dataModel,
   onUpdateWidgetConfig,
   onClose,
+  isCollapsed = false,
+  onToggleCollapse,
 }) => {
   const { t, tPlural } = useLanguage();
   const [tempConfig, setTempConfig] = useState<WidgetConfig>(() => ({ ...(widget?.config || ({} as WidgetConfig)) }));
   const [activeTab, setActiveTab] = useState<'mapping' | 'styling' | 'preview'>('mapping');
-  const [availableForecasts, setAvailableForecasts] = useState<ForecastRecord[]>([]);
-  const [selectedForecastDetail, setSelectedForecastDetail] = useState<ForecastRecord | null>(null);
-  const [loadingForecasts, setLoadingForecasts] = useState(false);
-
   useEffect(() => {
     if (widget) {
       setTempConfig({ ...widget.config });
     }
   }, [widget]);
 
-  useEffect(() => {
-    if (widget?.type !== 'forecast') return;
-    let cancelled = false;
-    setLoadingForecasts(true);
-    listForecasts()
-      .then((list) => {
-        if (!cancelled) setAvailableForecasts(list);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (!cancelled) setLoadingForecasts(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [widget?.type]);
-
-  useEffect(() => {
-    if (widget?.type !== 'forecast' || !tempConfig.forecastId) {
-      setSelectedForecastDetail(null);
-      return;
-    }
-    let cancelled = false;
-    getForecastById(tempConfig.forecastId)
-      .then((full) => {
-        if (!cancelled) setSelectedForecastDetail(full);
-      })
-      .catch(() => {
-        if (!cancelled) setSelectedForecastDetail(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [widget?.type, tempConfig.forecastId]);
-
   if (!widget) return null;
-
-  const selectedForecastObj =
-    (selectedForecastDetail?.id === tempConfig.forecastId ? selectedForecastDetail : null) ||
-    availableForecasts.find((f) => f.id === tempConfig.forecastId) ||
-    null;
 
   const activeDataset = datasets.find((d) => d.id === tempConfig.datasetId) || datasets[0];
 
@@ -218,9 +178,24 @@ export const RightConfigPanel: React.FC<Props> = ({
       );
 
   return (
-    <aside data-tour-target="config-panel" className="w-full lg:w-[340px] h-full bg-white border-s border-slate-200 flex flex-col z-20 shrink-0 text-slate-800 shadow-xl select-none min-w-0">
+    <aside data-tour-target="config-panel" className={`${isCollapsed ? 'w-12' : 'w-full lg:w-[340px]'} h-full bg-white border-s border-slate-200 flex flex-col z-20 shrink-0 text-slate-800 shadow-xl select-none min-w-0`}>
+      {isCollapsed ? (
+        <div className="flex h-full flex-col items-center py-3">
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            aria-label={t('widgetSettings')}
+            title={t('widgetSettings')}
+            className="h-9 w-9 grid place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-sky-700 cursor-pointer"
+          >
+            <ChevronLeft className="w-4 h-4 rtl:rotate-180" />
+          </button>
+          <Sliders className="w-4 h-4 mt-4 text-sky-600" />
+        </div>
+      ) : (
+        <>
       {/* Drawer Header */}
-      <div className="h-14 px-4 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50/80 shrink-0">
+      <div className="h-16 px-5 border-b border-slate-200 flex items-center justify-between gap-2 bg-white shrink-0">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           <Sliders className="w-4 h-4 text-sky-600 shrink-0" />
           <span className="font-bold text-sm text-slate-900 truncate" dir="auto">
@@ -235,14 +210,25 @@ export const RightConfigPanel: React.FC<Props> = ({
         >
           <X className="w-4 h-4" />
         </button>
+        {onToggleCollapse && (
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            aria-label={t('widgetSettings')}
+            title={t('widgetSettings')}
+            className="hidden lg:grid p-1.5 text-slate-400 hover:text-sky-700 rounded-lg hover:bg-slate-100 cursor-pointer shrink-0"
+          >
+            <ChevronRight className="w-4 h-4 rtl:rotate-180" />
+          </button>
+        )}
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-slate-200 bg-slate-100/80 p-1 gap-1">
+      <div className="flex border-b border-slate-200 bg-slate-50 px-3 py-2 gap-1">
         <button
           onClick={() => setActiveTab('mapping')}
           className={`flex-1 py-1.5 rounded-md text-[11px] font-bold cursor-pointer ${
-            activeTab === 'mapping' ? 'bg-[#0284C7] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            activeTab === 'mapping' ? 'bg-white text-sky-700 border border-sky-200 shadow-sm' : 'text-slate-600 hover:text-slate-900'
           }`}
         >
           {t('dataBinding')}
@@ -250,7 +236,7 @@ export const RightConfigPanel: React.FC<Props> = ({
         <button
           onClick={() => setActiveTab('styling')}
           className={`flex-1 py-1.5 rounded-md text-[11px] font-bold cursor-pointer ${
-            activeTab === 'styling' ? 'bg-[#0284C7] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            activeTab === 'styling' ? 'bg-white text-sky-700 border border-sky-200 shadow-sm' : 'text-slate-600 hover:text-slate-900'
           }`}
         >
           {t('stylingOptions')}
@@ -258,7 +244,7 @@ export const RightConfigPanel: React.FC<Props> = ({
         <button
           onClick={() => setActiveTab('preview')}
           className={`flex-1 py-1.5 rounded-md text-[11px] font-bold cursor-pointer ${
-            activeTab === 'preview' ? 'bg-[#0284C7] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            activeTab === 'preview' ? 'bg-white text-sky-700 border border-sky-200 shadow-sm' : 'text-slate-600 hover:text-slate-900'
           }`}
         >
           {t('sampleData')}
@@ -266,12 +252,11 @@ export const RightConfigPanel: React.FC<Props> = ({
       </div>
 
       {/* BODY CONTENT */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4 text-xs">
+      <div className="flex-1 overflow-y-auto p-5 space-y-5 text-xs tabular-nums">
         {/* TAB 1: DATA BINDING / TEXT CONTENT */}
         {activeTab === 'mapping' && (
           <>
-            {widget.type !== 'forecast' && (
-              <div
+            <div
                 className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-[11px] leading-snug ${
                   modelActive
                     ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
@@ -284,121 +269,8 @@ export const RightConfigPanel: React.FC<Props> = ({
                     ? `${t('configModelDriven')}: ${dataModel!.name}`
                     : t('configNoModelYet')}
                 </span>
-              </div>
-            )}
-            {widget.type === 'forecast' ? (
-              <div className="space-y-4">
-                <div className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-[11px] text-sky-900 leading-snug">
-                  <TrendingUp className="w-3.5 h-3.5 mt-0.5 shrink-0 text-sky-600" />
-                  <span>{t('fcWidgetConfigHint')}</span>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="font-bold text-slate-700 block text-xs">{t('fcSavedForecastsLabel')}</label>
-                  <select
-                    value={tempConfig.forecastId || ''}
-                    onChange={(e) => {
-                      const nextId = e.target.value;
-                      const picked = availableForecasts.find((f) => f.id === nextId);
-                      setTempConfig({
-                        ...tempConfig,
-                        forecastId: nextId || undefined,
-                        forecastScenarioId: undefined,
-                        datasetId: picked?.datasetId || tempConfig.datasetId,
-                        title: picked ? picked.name : tempConfig.title,
-                      });
-                    }}
-                    dir="auto"
-                    className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 font-medium focus:outline-none focus:border-sky-500 text-xs"
-                  >
-                    <option value="">
-                      {loadingForecasts ? t('loading') : t('fcWidgetSelectOpt')}
-                    </option>
-                    {availableForecasts.map((fc) => (
-                      <option key={fc.id} value={fc.id}>
-                        {fc.name} ({fc.configuration.horizonSteps ? `${fc.configuration.horizonSteps} ${t('fcStepsWord')}` : `${fc.configuration.horizonDays}d`})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="font-bold text-slate-700 block text-xs">{t('fcConfidenceLabel')}</label>
-                  <select
-                    value={tempConfig.forecastConfidenceLevel || '95'}
-                    onChange={(e) =>
-                      setTempConfig({
-                        ...tempConfig,
-                        forecastConfidenceLevel: e.target.value as '80' | '90' | '95',
-                      })
-                    }
-                    className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 font-medium focus:outline-none focus:border-sky-500 text-xs"
-                  >
-                    <option value="80">80%</option>
-                    <option value="90">90%</option>
-                    <option value="95">95%</option>
-                  </select>
-                </div>
-
-                {selectedForecastObj?.scenarios && selectedForecastObj.scenarios.length > 0 && (
-                  <div className="space-y-1.5">
-                    <label className="font-bold text-slate-700 block text-xs">{t('fcScenarioPrefix')}</label>
-                    <select
-                      value={tempConfig.forecastScenarioId || ''}
-                      onChange={(e) =>
-                        setTempConfig({
-                          ...tempConfig,
-                          forecastScenarioId: e.target.value || undefined,
-                        })
-                      }
-                      dir="auto"
-                      className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 font-medium focus:outline-none focus:border-sky-500 text-xs"
-                    >
-                      <option value="">{t('configNoneOpt')}</option>
-                      {selectedForecastObj.scenarios.map((sc) => (
-                        <option key={sc.id} value={sc.id}>
-                          {sc.name}
-                          {sc.isStale ? ` (${t('fcScenarioStaleBadge')})` : ''}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                <div className="space-y-2 pt-1">
-                  {tempConfig.forecastId && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        window.dispatchEvent(
-                          new CustomEvent('datapulse:open-forecast', {
-                            detail: { forecastId: tempConfig.forecastId },
-                          }),
-                        )
-                      }
-                      className="w-full py-2 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      <span>{t('fcWidgetOpenStudioTip')}</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      window.dispatchEvent(
-                        new CustomEvent('datapulse:open-forecast', {
-                          detail: activeDataset?.id ? { datasetId: activeDataset.id } : {},
-                        }),
-                      )
-                    }
-                    className="w-full py-2 px-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <Sparkles className="w-3.5 h-3.5 text-sky-600" />
-                    <span>{t('fcWidgetCreateInStudio')}</span>
-                  </button>
-                </div>
-              </div>
-            ) : widget.type === 'textbox' ? (
+            </div>
+            {widget.type === 'textbox' ? (
               <div className="space-y-3">
                 <div className="space-y-1.5">
                   <label className="font-bold text-slate-700 flex items-center gap-1.5">
@@ -1272,6 +1144,8 @@ export const RightConfigPanel: React.FC<Props> = ({
           <span>{t('applyConfiguration')}</span>
         </button>
       </div>
+        </>
+      )}
     </aside>
   );
 };

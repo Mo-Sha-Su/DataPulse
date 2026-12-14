@@ -21,10 +21,13 @@ workspaces (id)
   └── 1:N ──► forecasts (id, workspace_id, user_id, client_id, dataset_id)
                 ├── 1:N (ON DELETE CASCADE) ──► forecast_results (id, forecast_id)
                 └── 1:N (ON DELETE CASCADE) ──► forecast_scenarios (id, forecast_id)
+
+admin_audit_log (standalone administrative audit records)
 ```
 
 ### Core Account & Workspace Tables
-- **`users`**: Stores `id` (UUID PK), case-insensitive unique `email` (`users_email_lower_uidx`), `hashed_password` (PBKDF2-SHA512), `full_name`, `role`, `created_at`, `updated_at`.
+- **`users`**: Stores `id` (UUID PK), case-insensitive unique `email` (`users_email_lower_uidx`), `hashed_password` (PBKDF2-SHA512), normalized lowercase `role` (`admin | analyst | developer | viewer`), `status` (`active | suspended`), `last_login_at`, `suspended_at`, `created_at`, and `updated_at`.
+- **`admin_audit_log`**: Stores administrative mutations (`actor_id`, `actor_email`, `action`, `target_user_id`, `target_email`, JSON `details`, client `ip`, and `created_at`) and is indexed by `created_at DESC`.
 - **`workspaces`**: Every registered user owns a personal workspace (`id`, `owner_id`, `name`). All analytical tables store `workspace_id` for strict multi-tenant filtering.
 - **`user_settings`**: Stores `user_id` (PK), `preferences` (`jsonb`), and `theme` (`'light' | 'dark'`).
 

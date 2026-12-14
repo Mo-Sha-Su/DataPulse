@@ -1,11 +1,11 @@
-import React, { useState, useRef, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useRef, lazy, Suspense } from 'react';
+import html2canvas from 'html2canvas';
 import { Widget, Dataset, CanvasSettings, DataFilter } from '../../types/dashboard';
 import { StandardChartRenderer } from './WidgetRenderers/StandardChartRenderer';
 import { AnalyticsRenderer } from './WidgetRenderers/AnalyticsRenderer';
 import { DataModelState } from '../../types/dataModel';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { TextBoxRenderer } from './WidgetRenderers/TextBoxRenderer';
-import { ForecastWidgetRenderer } from './WidgetRenderers/ForecastWidgetRenderer';
 import { useLanguage } from '../../i18n/LanguageContext';
 import {
   Move,
@@ -17,6 +17,10 @@ import {
   Maximize2,
   MoreVertical,
   Layers,
+  RefreshCw,
+  Download,
+  Table2,
+  X,
 } from 'lucide-react';
 
 // 3D charts pull in Plotly (~3.5 MB); load it only when a 3D widget is actually on screen.
@@ -33,6 +37,7 @@ interface Props {
   isSelected: boolean;
   isConfiguring?: boolean;
   isPreviewMode?: boolean;
+  is3dEnabled?: boolean;
   onSelect: (widgetId: string) => void;
   onUpdatePosition: (widgetId: string, x: number, y: number, width: number, height: number) => void;
   onDuplicate: (widgetId: string) => void;
@@ -49,6 +54,7 @@ export const WidgetCard: React.FC<Props> = ({
   isSelected,
   isConfiguring = false,
   isPreviewMode = false,
+  is3dEnabled = true,
   onSelect,
   onUpdatePosition,
   onDuplicate,
@@ -57,6 +63,8 @@ export const WidgetCard: React.FC<Props> = ({
 }) => {
   const { t } = useLanguage();
   const cardRef = useRef<HTMLDivElement>(null);
+  const [isFocusOpen, setIsFocusOpen] = useState(false);
+  const [refreshNonce, setRefreshNonce] = useState(0);
   const isDraggingRef = useRef(false);
   const isResizingRef = useRef(false);
   const startMouseRef = useRef({ x: 0, y: 0 });
@@ -148,19 +156,17 @@ export const WidgetCard: React.FC<Props> = ({
 
   // Render internal component by category
   const renderContent = () => {
+    if (widget.category === '3d' && !is3dEnabled) {
+      return (
+        <div className="w-full h-full min-h-24 flex items-center justify-center p-4 text-center bg-slate-50 border border-dashed border-slate-300 rounded-lg">
+          <p className="max-w-xs text-xs font-semibold text-slate-600">{t('basic3dUnavailable')}</p>
+        </div>
+      );
+    }
     if (widget.type === 'textbox') {
       return (
         <TextBoxRenderer
           config={widget.config}
-          isPreviewMode={isPreviewMode}
-        />
-      );
-    }
-    if (widget.type === 'forecast') {
-      return (
-        <ForecastWidgetRenderer
-          config={widget.config}
-          datasets={datasets}
           isPreviewMode={isPreviewMode}
         />
       );
@@ -206,6 +212,31 @@ export const WidgetCard: React.FC<Props> = ({
     return null;
   };
 
+  const handleRefresh = () => setRefreshNonce((value) => value + 1);
+
+  const handleExportCsv = () => {
+    const rows = activeDataset?.cleanedData?.length ? activeDataset.cleanedData : activeDataset?.data || [];
+    if (rows.length === 0) return;
+    const columns = Array.from(new Set(rows.flatMap((row) => Object.keys(row))));
+    const escape = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+    const csv = [columns.map(escape).join(','), ...rows.map((row) => columns.map((column) => escape(row[column])).join(','))].join('\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${(widget.config.title || widget.title || 'widget').replace(/[^a-z0-9_-]+/gi, '-')}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportPng = async () => {
+    if (!cardRef.current) return;
+    const canvas = await html2canvas(cardRef.current, { backgroundColor: '#ffffff', scale: 2 });
+    const link = document.createElement('a');
+    link.href = canvas.toDataURL('image/png');
+    link.download = `${(widget.config.title || widget.title || 'widget').replace(/[^a-z0-9_-]+/gi, '-')}.png`;
+    link.click();
+  };
+
   const isTextBox = widget.type === 'textbox';
   const showHeader = !isPreviewMode || !isTextBox;
   const isTransparent = widget.config.backgroundColor === 'transparent';
@@ -225,7 +256,7 @@ export const WidgetCard: React.FC<Props> = ({
         top: `${widget.position.y}px`,
         width: `${widget.position.width}px`,
         height: `${widget.position.height}px`,
-        zIndex: !isPreviewMode && isSelected ? 999 : widget.position.zIndex,
+        zIndex: !isPreviewMode && isSelected ? 700 : widget.position.zIndex,
         backgroundColor: isTransparent ? 'transparent' : (widget.config.backgroundColor || '#FFFFFF'),
       }}
       className={`group rounded-xl border transition-all flex flex-col overflow-hidden ${
@@ -244,7 +275,7 @@ export const WidgetCard: React.FC<Props> = ({
       {showHeader && (
         <div
           onMouseDown={handleMouseDownMove}
-          className={`h-9 px-3 flex items-center justify-between border-b select-none ${
+          className={`h-11 px-4 flex items-center justify-between border-b select-none ${
             isTransparent ? 'border-slate-200/40' : 'border-slate-100'
           } ${
             isPreviewMode ? 'bg-slate-50/50' : 'bg-slate-50/90 cursor-move'
@@ -265,7 +296,39 @@ export const WidgetCard: React.FC<Props> = ({
 
           {/* Action Controls (Hidden in Preview Mode) */}
           {!isPreviewMode && (
-            <div className="flex items-center gap-1 opacity-80 group-hover:opacity-100 transition-opacity shrink-0">
+            <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity shrink-0">
+              <button
+                onClick={(e) => { e.stopPropagation(); setIsFocusOpen(true); }}
+                title="Expand"
+                aria-label="Expand widget"
+                className="p-1.5 text-slate-500 hover:text-sky-600 hover:bg-slate-200/60 rounded-lg transition-colors cursor-pointer"
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={(e) => { e.stopPropagation(); handleRefresh(); }}
+                title="Refresh"
+                aria-label="Refresh widget"
+                className="p-1.5 text-slate-500 hover:text-sky-600 hover:bg-slate-200/60 rounded-lg transition-colors cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={(e) => { e.stopPropagation(); void handleExportPng(); }}
+                title="Export PNG"
+                aria-label="Export widget as PNG"
+                className="p-1.5 text-slate-500 hover:text-sky-600 hover:bg-slate-200/60 rounded-lg transition-colors cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={(e) => { e.stopPropagation(); handleExportCsv(); }}
+                title="Export CSV"
+                aria-label="Export widget data as CSV"
+                className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
+              >
+                <Table2 className="w-3.5 h-3.5" />
+              </button>
               <button
                 onClick={(e) => {
                   e.stopPropagation();
@@ -312,13 +375,46 @@ export const WidgetCard: React.FC<Props> = ({
       )}
 
       {/* Widget Body Workspace */}
-      <div className="flex-1 p-2 min-h-0 min-w-0 relative overflow-hidden">
-        <ErrorBoundary variant="inline" resetKey={widget.id + JSON.stringify(widget.config).length}>
+      <div className="flex-1 p-4 min-h-0 min-w-0 relative overflow-hidden tabular-nums">
+        <ErrorBoundary variant="inline" resetKey={`${widget.id}-${refreshNonce}-${JSON.stringify(widget.config).length}`}>
           {renderContent()}
         </ErrorBoundary>
       </div>
 
       {/* Bottom-Right Diagonal Resize Handle (Hidden in Preview Mode) */}
+      {isFocusOpen && (
+        <div className="fixed inset-0 z-[100] bg-slate-950/55 backdrop-blur-sm p-4 sm:p-8 flex items-center justify-center" role="dialog" aria-modal="true" onMouseDown={() => setIsFocusOpen(false)}>
+          <div className="w-full max-w-6xl h-[min(82vh,760px)] bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col" onMouseDown={(event) => event.stopPropagation()}>
+            <div className="h-14 px-5 border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-slate-900 truncate">{widget.config.title || widget.title}</p>
+                <p className="text-[11px] text-slate-500">Focus mode · underlying data</p>
+              </div>
+              <button type="button" onClick={() => setIsFocusOpen(false)} aria-label="Close" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px] flex-1 min-h-0">
+              <div className="p-5 min-h-0 overflow-hidden tabular-nums">{renderContent()}</div>
+              <div className="border-t lg:border-t-0 lg:border-s border-slate-200 overflow-auto bg-slate-50/60">
+                <div className="sticky top-0 px-4 py-3 bg-slate-50/95 border-b border-slate-200 text-xs font-bold text-slate-700">Underlying data</div>
+                <table className="w-full text-[11px] tabular-nums">
+                  <tbody>
+                    {(activeDataset?.cleanedData?.length ? activeDataset.cleanedData : activeDataset?.data || []).slice(0, 40).map((row, rowIndex) => (
+                      <tr key={rowIndex} className="border-b border-slate-100">
+                        {Object.entries(row).slice(0, 4).map(([key, value]) => (
+                          <td key={key} className="px-3 py-2 align-top"><span className="block text-slate-400 text-[9px]">{key}</span><span className="text-slate-700">{String(value)}</span></td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {!isPreviewMode && (
         <div
           onMouseDown={handleMouseDownResize}

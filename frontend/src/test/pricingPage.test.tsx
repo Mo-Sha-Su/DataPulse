@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Language, LanguageContext, translateWithLanguage, translations } from '../i18n/LanguageContext';
 import { PricingPage } from '../pages/PricingPage';
+import { LeftSidebar } from '../components/Sidebar/LeftSidebar';
 
 const noop = () => {};
 
@@ -36,6 +37,11 @@ describe('PricingPage plans & offer', () => {
     expect(html).toContain('$25');
     expect(html).toContain('$30');
     expect(html).toContain('Save $5 · Instead of $30');
+    expect(html).toContain('Up to 3 Uploaded Spreadsheets');
+    expect(html).toContain('Up to 100,000 rows and 10 columns per spreadsheet');
+    expect(html).toContain('Up to 100 MB per spreadsheet');
+    expect(html).toContain('2 Dashboards &amp; 2 Reports');
+    expect(html).toContain('Standard Charts &amp; Number Cards (no 3D charts)');
     expect(html).not.toContain('Enterprise');
     expect(html).not.toContain('$99');
   });
@@ -50,5 +56,18 @@ describe('PricingPage plans & offer', () => {
     expect(html).toContain('$25');
     expect(html).toContain('$30');
     expect(html).not.toContain(translations.ar.pricingPlanEntName);
+  });
+
+  it('hides 3D widget options for the Basic plan', () => {
+    const html = renderWithLanguage('en', <LeftSidebar
+      datasets={[]}
+      onAddDataset={noop}
+      onSelectDatasetToInspect={noop}
+      onAddWidgetToCanvas={noop}
+      is3dEnabled={false}
+    />);
+
+    expect(html).not.toContain(translations.en.threeDCategory);
+    expect(html).not.toContain('Scatter 3D');
   });
 });

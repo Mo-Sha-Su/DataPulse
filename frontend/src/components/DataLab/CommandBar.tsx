@@ -182,7 +182,8 @@ export const CommandBar: React.FC<Props> = ({
         <div
           role="menu"
           style={{ top: menuPos.top, left: menuPos.left, width: menuPos.width }}
-          className="lab-pop fixed z-50 rounded-2xl border border-lab-line-strong bg-lab-panel shadow-2xl shadow-black/50 p-2"
+          data-dropdown="true"
+          className="lab-pop fixed rounded-2xl border border-lab-line-strong bg-lab-panel shadow-2xl shadow-black/50 p-2"
         >
           <div className="px-2.5 pt-1.5 pb-2 flex items-center justify-between gap-2">
             <div className="min-w-0">

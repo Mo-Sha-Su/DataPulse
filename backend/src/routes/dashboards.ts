@@ -19,7 +19,7 @@ router.get('/:id', asyncHandler(async (req, res) => {
 }));
 
 router.post('/', validate(dashboardSchema), asyncHandler(async (req, res) => {
-  const dashboard = await repo.upsertDashboard(req.workspaceId!, req.body);
+  const dashboard = await repo.upsertDashboard(req.workspaceId!, req.body, req.user?.plan);
   res.json({ success: true, dashboard });
 }));
 

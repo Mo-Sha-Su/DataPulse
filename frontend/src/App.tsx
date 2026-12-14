@@ -7,6 +7,7 @@ import { WIDGET_DEFINITIONS } from './data/widgetDefinitions';
 import { useHistory } from './hooks/useHistory';
 import { saveDashboardToDb, fetchDashboardsFromDb, deleteDashboardFromDb, consumeDroppedFilterCount } from './services/dbService';
 import { normalizeDashboardFilters } from './utils/filterMigration';
+import { canUse3dCharts } from './utils/planLimits';
 
 
 import { LeftSidebar } from './components/Sidebar/LeftSidebar';
@@ -30,7 +31,6 @@ import {
   resolveDataLabInitialDatasets,
 } from './utils/dataLabCommit';
 import type { DataLabCloseOptions } from './pages/DataCleaningEditorPage';
-import type { ForecastRecord } from './types/forecast';
 
 
 /** Route-level code splitting for named exports. */
@@ -48,20 +48,19 @@ const DashboardHubPage = lazyNamed(() => import('./pages/DashboardHubPage'), 'Da
 const SampleGraphsPage = lazyNamed(() => import('./pages/SampleGraphsPage'), 'SampleGraphsPage');
 const DataCleaningEditorPage = lazyNamed(() => import('./pages/DataCleaningEditorPage'), 'DataCleaningEditorPage');
 const DataHubPage = lazyNamed(() => import('./pages/DataHubPage'), 'DataHubPage');
-const ForecastStudioPage = lazyNamed(() => import('./pages/ForecastStudioPage'), 'ForecastStudioPage');
+const AdminPage = lazyNamed(() => import('./pages/AdminPage'), 'AdminPage');
 const DataModelWorkspace = lazyNamed(() => import('./components/DataModel/DataModelWorkspace'), 'DataModelWorkspace');
 const ExportPdfModal = lazyNamed(() => import('./components/Modals/ExportPdfModal'), 'ExportPdfModal');
 
-type PageView = 'home' | 'features' | 'pricing' | 'about' | 'login' | 'signup' | 'dashboard_hub' | 'bench' | 'sample_graphs' | 'data_hub' | 'forecasts';
+type PageView = 'home' | 'features' | 'pricing' | 'about' | 'login' | 'signup' | 'dashboard_hub' | 'bench' | 'sample_graphs' | 'data_hub' | 'admin';
 
 function AppInner() {
-  const { t } = useLanguage();
+  const { t, setLanguage } = useLanguage();
   const [activePage, setActivePage] = useState<PageView>('home');
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [activeDashboardId, setActiveDashboardId] = useState<string | null>(null);
-  const [activeForecastId, setActiveForecastId] = useState<string | undefined>(undefined);
-  const [targetForecastDatasetId, setTargetForecastDatasetId] = useState<string | undefined>(undefined);
+  const [activeAdminUserId, setActiveAdminUserId] = useState<string | undefined>(undefined);
   const [showTutorial, setShowTutorial] = useState(false);
   const [isTourReplay, setIsTourReplay] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -95,6 +94,8 @@ function AppInner() {
   const [activeWorkspaceView, setActiveWorkspaceView] = useState<'canvas' | 'data_model'>('canvas');
   const [isSelectDatasetsOpen, setIsSelectDatasetsOpen] = useState(false);
   const [mobileLeftOpen, setMobileLeftOpen] = useState(false);
+  const [isLeftSidebarCollapsed, setIsLeftSidebarCollapsed] = useState(false);
+  const [isRightPanelCollapsed, setIsRightPanelCollapsed] = useState(false);
 
   // Maintain ref to current user and navigation state for popstate event listeners
   const currentUserRef = useRef<User | null>(currentUser);
@@ -183,11 +184,11 @@ function AppInner() {
     if (activePage === 'bench') {
       return { page: 'bench', dashboardId: activeDashboardId || undefined };
     }
-    if (activePage === 'forecasts') {
-      return { page: 'forecasts', forecastId: activeForecastId, datasetId: targetForecastDatasetId };
+    if (activePage === 'admin') {
+      return { page: 'admin', userId: activeAdminUserId };
     }
     return { page: activePage };
-  }, [isDataCleaningOpen, activePage, activeDashboardId, targetCleaningDatasetId, activeForecastId, targetForecastDatasetId]);
+  }, [isDataCleaningOpen, activePage, activeDashboardId, targetCleaningDatasetId, activeAdminUserId]);
 
   // Single-place URL sync: runs in the same commit as screen transitions, pushing only when the path changed.
   useLayoutEffect(() => {
@@ -246,10 +247,13 @@ function AppInner() {
         setActiveDashboardId(effective.dashboardId);
         setActivePage('bench');
         handleOpenDashboardFromHub(effective.dashboardId);
-      } else if (effective.page === 'forecasts') {
-        setActiveForecastId(effective.forecastId);
-        setTargetForecastDatasetId(effective.datasetId);
-        setActivePage('forecasts');
+      } else if (effective.page === 'admin') {
+        if (user?.role?.toLowerCase() === 'admin') {
+          setActiveAdminUserId(effective.userId);
+          setActivePage('admin');
+        } else {
+          setActivePage('dashboard_hub');
+        }
       } else {
         setActivePage(effective.page as PageView);
       }
@@ -322,19 +326,18 @@ function AppInner() {
         } else {
           setActivePage('bench');
         }
-      } else if (effective.page === 'forecasts') {
-        setActiveDashboardId(null);
-        setActiveWorkspaceView('canvas');
-        setActiveForecastId(effective.forecastId);
-        setTargetForecastDatasetId(effective.datasetId);
-        setActivePage('forecasts');
+      } else if (effective.page === 'admin') {
+        if (currentUserRef.current?.role?.toLowerCase() === 'admin') {
+          setActiveAdminUserId(effective.userId);
+          setActivePage('admin');
+        } else {
+          setActivePage('dashboard_hub');
+        }
       } else {
         if (effective.page !== 'bench') {
           setActiveDashboardId(null);
           setActiveWorkspaceView('canvas');
         }
-        setActiveForecastId(undefined);
-        setTargetForecastDatasetId(undefined);
         setActivePage(effective.page as PageView);
       }
     };
@@ -355,13 +358,16 @@ function AppInner() {
         if (dest === 'home' || (dest as string) === 'dashboards') {
           dest = currentUserRef.current ? 'dashboard_hub' : 'home';
         }
+        if (dest === 'admin' && currentUserRef.current?.role?.toLowerCase() !== 'admin') {
+          dest = 'dashboard_hub';
+        }
         const requestedRoute: AppRoute =
           dest === 'dashboard_hub'
             ? { page: 'dashboard_hub' }
             : dest === 'data_hub'
             ? { page: 'data_hub' }
-            : dest === 'forecasts'
-            ? { page: 'forecasts' }
+            : dest === 'admin'
+            ? { page: 'admin' }
             : dest === 'bench'
             ? { page: 'bench', dashboardId: activeDashboardIdRef.current || undefined }
             : ({ page: dest } as AppRoute);
@@ -376,10 +382,6 @@ function AppInner() {
           setActiveDashboardId(null);
           setActiveWorkspaceView('canvas');
         }
-        if (effective.page !== 'forecasts') {
-          setActiveForecastId(undefined);
-          setTargetForecastDatasetId(undefined);
-        }
         setActivePage(effective.page as PageView);
       }
     };
@@ -389,26 +391,13 @@ function AppInner() {
       setTargetCleaningDatasetId(dsId);
       setIsDataCleaningOpen(true);
     };
-    const handleOpenForecast = (e?: any) => {
-      const fId = e?.detail?.forecastId;
-      const dsId = e?.detail?.datasetId;
-      setIsDataCleaningOpen(false);
-      setTargetCleaningDatasetId(undefined);
-      setActiveDashboardId(null);
-      setActiveWorkspaceView('canvas');
-      setActiveForecastId(fId);
-      setTargetForecastDatasetId(dsId);
-      setActivePage('forecasts');
-    };
     window.addEventListener('datapulse:open-tour', handleOpenTour);
     window.addEventListener('datapulse:navigate', handleNav);
     window.addEventListener('datapulse:open-datalab', handleOpenDataLab);
-    window.addEventListener('datapulse:open-forecast', handleOpenForecast);
     return () => {
       window.removeEventListener('datapulse:open-tour', handleOpenTour);
       window.removeEventListener('datapulse:navigate', handleNav);
       window.removeEventListener('datapulse:open-datalab', handleOpenDataLab);
-      window.removeEventListener('datapulse:open-forecast', handleOpenForecast);
     };
   }, []);
 
@@ -442,6 +431,10 @@ function AppInner() {
       import('./services/neonService').then(({ fetchUserSettingsFromNeon }) => {
         fetchUserSettingsFromNeon().then((settings) => {
           if (cancelled) return;
+          const language = settings?.preferences?.language;
+          if (language === 'ar' || language === 'en') {
+            setLanguage(language, false);
+          }
           const isCompleted =
             settings?.preferences?.onboarding?.completed === true ||
             settings?.preferences?.onboardingCompleted === true;
@@ -517,13 +510,16 @@ function AppInner() {
     if (dest === 'home' || (dest as string) === 'dashboards') {
       dest = currentUser ? 'dashboard_hub' : 'home';
     }
+    if (dest === 'admin' && currentUser?.role?.toLowerCase() !== 'admin') {
+      dest = 'dashboard_hub';
+    }
     const requestedRoute: AppRoute =
       dest === 'dashboard_hub'
         ? { page: 'dashboard_hub' }
         : dest === 'data_hub'
         ? { page: 'data_hub' }
-        : dest === 'forecasts'
-        ? { page: 'forecasts' }
+        : dest === 'admin'
+        ? { page: 'admin' }
         : dest === 'bench'
         ? { page: 'bench', dashboardId: activeDashboardId || undefined }
         : ({ page: dest } as AppRoute);
@@ -536,10 +532,6 @@ function AppInner() {
     if (effective.page !== 'bench') {
       setActiveDashboardId(null);
       setActiveWorkspaceView('canvas');
-    }
-    if (effective.page !== 'forecasts') {
-      setActiveForecastId(undefined);
-      setTargetForecastDatasetId(undefined);
     }
     setActivePage(effective.page as PageView);
   };
@@ -567,17 +559,9 @@ function AppInner() {
       }
     } else if (nextRoute.page === 'bench' && nextRoute.dashboardId) {
       handleOpenDashboardFromHub(nextRoute.dashboardId);
-    } else if (nextRoute.page === 'forecasts') {
-      setActiveDashboardId(null);
-      setActiveWorkspaceView('canvas');
-      setActiveForecastId(nextRoute.forecastId);
-      setTargetForecastDatasetId(nextRoute.datasetId);
-      setActivePage('forecasts');
     } else {
       setActiveDashboardId(null);
       setActiveWorkspaceView('canvas');
-      setActiveForecastId(undefined);
-      setTargetForecastDatasetId(undefined);
       setActivePage(nextRoute.page as PageView);
     }
   };
@@ -647,6 +631,10 @@ function AppInner() {
     const def = WIDGET_DEFINITIONS.find((w) => w.type === type);
     const category = (categoryArg ?? def?.category) as WidgetCategory;
     if (!def && !categoryArg) return; // unknown widget type: never create a blank widget
+    if (category === '3d' && !canUse3dCharts(currentUser?.plan)) {
+      setToastMessage(t('basic3dUnavailable'));
+      return;
+    }
     const activeDataset = resolvedDashboardDatasets[0] || dashboard.datasets[0];
 
     const currentPages = dashboard.pages && dashboard.pages.length > 0
@@ -814,6 +802,10 @@ function AppInner() {
   const handleDuplicateWidget = (widgetId: string) => {
     const target = dashboard.widgets.find((w) => w.id === widgetId);
     if (!target) return;
+    if (target.category === '3d' && !canUse3dCharts(currentUser?.plan)) {
+      setToastMessage(t('basic3dUnavailable'));
+      return;
+    }
 
     const dup: Widget = {
       ...target,
@@ -1030,122 +1022,6 @@ function AppInner() {
     triggerAutoSave(newDash);
   };
 
-  const handleAddForecastToDashboard = async (forecast: ForecastRecord, targetDashboardId?: string) => {
-    const forecastDs = globalDatasets.find((d) => d.id === forecast.datasetId);
-    const existingTarget = targetDashboardId
-      ? savedDashboardsRef.current.find((d) => d.id === targetDashboardId)
-      : null;
-
-    let updatedDashboard: DashboardState;
-    if (existingTarget) {
-      const firstPageId = existingTarget.activePageId || existingTarget.pages?.[0]?.id || 'p_1';
-      const nextWidget: Widget = {
-        id: `w_forecast_${Date.now()}`,
-        type: 'forecast',
-        category: 'analytics',
-        title: forecast.name,
-        pageId: firstPageId,
-        position: {
-          x: 60 + (existingTarget.widgets.length % 4) * 36,
-          y: 60 + (existingTarget.widgets.length % 4) * 36,
-          width: 560,
-          height: 360,
-          zIndex: existingTarget.widgets.length + 1,
-        },
-        config: {
-          datasetId: forecast.datasetId,
-          xAxisField: forecast.configuration.dateColumn,
-          yAxisField: forecast.configuration.targetColumn,
-          aggregation: 'sum',
-          numberFormat: 'number',
-          currencySymbol: '$',
-          title: forecast.name,
-          titleColor: '#0F172A',
-          primaryColor: '#0284C7',
-          colorPalette: ['#0284C7', '#10B981', '#F59E0B', '#EC4899'],
-          backgroundColor: '#FFFFFF',
-          forecastId: forecast.id,
-          forecastConfidenceLevel: forecast.configuration.confidenceLevel || '95',
-          forecastScenarioId: forecast.scenarios?.[0]?.id,
-        },
-      };
-      const mergedSelectedIds = Array.from(
-        new Set([...(existingTarget.selectedDatasetIds || []), forecast.datasetId].filter(Boolean)),
-      );
-      const mergedDatasets =
-        forecastDs && !existingTarget.datasets.some((d) => d.id === forecastDs.id)
-          ? [...existingTarget.datasets, forecastDs]
-          : existingTarget.datasets;
-      updatedDashboard = withCanvasDefaults({
-        ...existingTarget,
-        widgets: [...existingTarget.widgets, nextWidget],
-        datasets: mergedDatasets,
-        selectedDatasetIds: mergedSelectedIds,
-        updatedAt: new Date().toISOString(),
-        lastAccessed: new Date().toISOString(),
-      });
-    } else {
-      const dashId = `dash_${Date.now()}`;
-      const nextWidget: Widget = {
-        id: `w_forecast_${Date.now()}`,
-        type: 'forecast',
-        category: 'analytics',
-        title: forecast.name,
-        pageId: 'p_1',
-        position: {
-          x: 60,
-          y: 60,
-          width: 620,
-          height: 380,
-          zIndex: 1,
-        },
-        config: {
-          datasetId: forecast.datasetId,
-          xAxisField: forecast.configuration.dateColumn,
-          yAxisField: forecast.configuration.targetColumn,
-          aggregation: 'sum',
-          numberFormat: 'number',
-          currencySymbol: '$',
-          title: forecast.name,
-          titleColor: '#0F172A',
-          primaryColor: '#0284C7',
-          colorPalette: ['#0284C7', '#10B981', '#F59E0B', '#EC4899'],
-          backgroundColor: '#FFFFFF',
-          forecastId: forecast.id,
-          forecastConfidenceLevel: forecast.configuration.confidenceLevel || '95',
-          forecastScenarioId: forecast.scenarios?.[0]?.id,
-        },
-      };
-      const initialDatasets = forecastDs ? [forecastDs] : [];
-      updatedDashboard = {
-        id: dashId,
-        name: `${forecast.name} — ${t('forecastStudio')}`,
-        description: forecast.configuration.targetColumn,
-        type: 'dashboard',
-        usedFor: t('forecastStudio'),
-        thumbnail: '📈',
-        widgets: [nextWidget],
-        datasets: initialDatasets,
-        selectedDatasetIds: forecastDs ? [forecastDs.id] : [],
-        dataModel: syncModelWithUsedDatasets(undefined, initialDatasets, forecast.name),
-        canvas: { ...DEFAULT_CANVAS },
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        lastAccessed: new Date().toISOString(),
-      };
-    }
-
-    await saveDashboardToDb(updatedDashboard);
-    setSavedDashboards((prev) => [updatedDashboard, ...prev.filter((d) => d.id !== updatedDashboard.id)]);
-    pushState(updatedDashboard);
-    setActiveDashboardId(updatedDashboard.id);
-    setActiveForecastId(undefined);
-    setTargetForecastDatasetId(undefined);
-    setActiveWorkspaceView('canvas');
-    setActivePage('bench');
-    setToastMessage(t('fcAddedToDashboardToast'));
-  };
-
   const handleOpenDataCleaning = (datasetId?: string) => {
     canUseBackForDataLabRef.current = true;
     setTargetCleaningDatasetId(datasetId);
@@ -1263,6 +1139,8 @@ function AppInner() {
         <DataCleaningEditorPage
           initialDatasets={dataLabInitialDatasets}
           availableDatasets={globalDatasets}
+          plan={currentUser?.plan || 'basic'}
+          existingDatasetCount={globalDatasets.length}
           targetDatasetId={targetCleaningDatasetId}
           onApplyAndClose={handleApplyCleanedDatasets}
           onClose={closeDataLab}
@@ -1411,20 +1289,16 @@ function AppInner() {
     );
   }
 
-  if (activePage === 'forecasts') {
+  if (activePage === 'admin') {
+    if (currentUser?.role?.toLowerCase() !== 'admin') return null;
     return (
       <>
         <Suspense fallback={<AppSuspenseFallback />}>
-          <ForecastStudioPage
+          <AdminPage
             currentUser={currentUser}
-            globalDatasets={globalDatasets}
-            savedDashboards={savedDashboards}
-            initialForecastId={activeForecastId}
-            initialDatasetId={targetForecastDatasetId}
+            initialUserId={activeAdminUserId}
             onLogout={handleLogout}
             onNavigate={handleNavigate}
-            onAddForecastToDashboard={handleAddForecastToDashboard}
-            onForecastSelected={(fId) => setActiveForecastId(fId)}
           />
         </Suspense>
         {onboardingModalElement}
@@ -1491,6 +1365,7 @@ function AppInner() {
       {!isPreviewMode && activeWorkspaceView === 'canvas' && (
         <GlobalFilterBar
           datasets={resolvedDashboardDatasets}
+          widgets={dashboard.widgets}
           globalFilters={dashboard.globalFilters || []}
           onUpdateGlobalFilters={handleUpdateGlobalFilters}
           isPopoverOpenExternal={isFilterPopoverOpen}
@@ -1562,6 +1437,11 @@ function AppInner() {
                 setActiveWorkspaceView('data_model');
               }}
               onCloseDrawer={() => setMobileLeftOpen(false)}
+              isCollapsed={!mobileLeftOpen && isLeftSidebarCollapsed}
+              onToggleCollapse={() => setIsLeftSidebarCollapsed((collapsed) => !collapsed)}
+              is3dEnabled={canUse3dCharts(currentUser?.plan)}
+              plan={currentUser?.plan || 'basic'}
+              existingDatasetCount={globalDatasets.length}
             />
           </div>
         )}
@@ -1591,6 +1471,7 @@ function AppInner() {
             selectedWidgetId={selectedWidgetId}
             configuringWidgetId={configuringWidgetId}
             isPreviewMode={isPreviewMode}
+            is3dEnabled={canUse3dCharts(currentUser?.plan)}
             onSelectWidget={(id) => {
               setSelectedWidgetId(id);
               if (id === null) {
@@ -1605,6 +1486,7 @@ function AppInner() {
               setConfiguringWidgetId((prev) => (prev === id ? null : id));
             }}
             onUpdateCanvas={handleUpdateCanvas}
+            onSelectPage={handleSelectPage}
           />
         )}
 
@@ -1615,13 +1497,15 @@ function AppInner() {
               className="lg:hidden fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-30"
               onClick={() => setConfiguringWidgetId(null)}
             />
-            <div className="fixed inset-y-0 end-0 z-40 h-full w-[min(340px,92vw)] flex lg:static lg:w-auto">
+            <div className={`fixed inset-y-0 end-0 z-40 h-full ${isRightPanelCollapsed ? 'w-12' : 'w-[min(340px,92vw)]'} flex lg:static lg:w-auto`}>
               <RightConfigPanel
                 widget={configuringWidget}
                 datasets={resolvedDashboardDatasets}
                 dataModel={dashboard.dataModel}
                 onUpdateWidgetConfig={handleUpdateWidgetConfig}
                 onClose={() => setConfiguringWidgetId(null)}
+                isCollapsed={isRightPanelCollapsed}
+                onToggleCollapse={() => setIsRightPanelCollapsed((collapsed) => !collapsed)}
               />
             </div>
           </>

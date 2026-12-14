@@ -23,8 +23,7 @@ export type AnalyticsWidgetType =
   | 'target_vs_actual' 
   | 'candlestick' 
   | 'ohlc' 
-  | 'waterfall'
-  | 'forecast';
+  | 'waterfall';
 
 export type ThreeDWidgetType = 
   | 'scatter3d' 
@@ -50,6 +49,7 @@ export type NumberFormatType = 'number' | 'currency' | 'percentage' | 'compact';
 export interface DataFilter {
   id: string;
   datasetId?: string;
+  widgetId?: string;
   column: string;                 // plain "Column" or "Table.Column"
   values?: (string | number)[];   // pick-list: row matches if value equals ANY of these
   min?: number;                   // numeric range, inclusive
@@ -101,10 +101,6 @@ export interface WidgetConfig {
   isBold?: boolean;
   isItalic?: boolean;
 
-  // Forecast Studio Widget Options
-  forecastId?: string;
-  forecastConfidenceLevel?: '80' | '90' | '95';
-  forecastScenarioId?: string;
 }
 
 export interface WidgetPosition {
@@ -143,6 +139,7 @@ export interface Dataset {
   cleaningPipeline?: any[];
   uploadedAt: string;
   sourceType: 'sample' | 'csv' | 'excel';
+  sourceFileSizeBytes?: number;
   tags?: string[];
   current_version_id?: string | null;
 }

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { DashboardState, ReportPageSizePreset, PageOrientation, PageUnit } from '../../types/dashboard';
 import { REPORT_PAGE_PRESETS, sanitizeFilename, DEFAULT_PAGE_MARGINS } from '../../utils/reportPageDimensions';
 import { exportReportToPdf } from '../../utils/exportToPdf';
-import { Download, Printer, Layers, Sliders, Loader2, AlertCircle } from 'lucide-react';
+import { Download, Printer, Layers, Sliders, Loader2, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { Modal, Button, FieldLabel, Input, Select } from '../../ui';
 
@@ -39,6 +39,7 @@ export const ExportPdfModal: React.FC<Props> = ({
   const [marginLeft, setMarginLeft] = useState(dashboard.canvas.margins?.left ?? DEFAULT_PAGE_MARGINS.left);
   const [marginUnit, setMarginUnit] = useState<PageUnit>(dashboard.canvas.margins?.unit || 'mm');
   const [qualityScale, setQualityScale] = useState<number>(2);
+  const [showPrintPreview, setShowPrintPreview] = useState(false);
 
   const [isExporting, setIsExporting] = useState(false);
   const [progressPercent, setProgressPercent] = useState(0);
@@ -177,6 +178,54 @@ export const ExportPdfModal: React.FC<Props> = ({
           <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
             <span>{exportError}</span>
+          </div>
+        )}
+
+        <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/70">
+          <div>
+            <p className="text-xs font-bold text-slate-800">Print preview</p>
+            <p className="text-[11px] text-slate-500">Preview page boundaries and document metadata</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowPrintPreview((value) => !value)}
+            aria-pressed={showPrintPreview}
+            className={`h-9 px-3 rounded-lg border text-xs font-bold flex items-center gap-1.5 cursor-pointer ${showPrintPreview ? 'bg-sky-600 border-sky-600 text-white' : 'bg-white border-slate-200 text-slate-700 hover:border-sky-300'}`}
+          >
+            {showPrintPreview ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+            {showPrintPreview ? 'Hide preview' : 'Show preview'}
+          </button>
+        </div>
+
+        {showPrintPreview && (
+          <div className="rounded-xl border border-slate-200 bg-slate-100 p-4 overflow-auto">
+            <div className="mx-auto w-full max-w-[520px] min-h-[680px] bg-white border border-slate-300 shadow-xl flex flex-col">
+              <div className="h-12 px-5 border-b border-slate-200 flex items-end pb-2 justify-between gap-3 text-[10px] text-slate-500">
+                <span className="font-bold text-slate-800 truncate">{filename || dashboard.name}</span>
+                <span dir="ltr" className="tabular-nums shrink-0">{new Date().toLocaleString()}</span>
+              </div>
+              <div className="px-8 py-6 flex-1">
+                <div className="rounded-lg border border-sky-200 bg-sky-50 px-4 py-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-sky-700">Executive summary</p>
+                  <p className="mt-1 text-xs text-slate-600">Key findings and performance indicators for this report.</p>
+                </div>
+                <div className="mt-6 border-t-2 border-slate-900 pt-3">
+                  <p className="text-sm font-bold text-slate-900">Section overview</p>
+                  <div className="mt-3 space-y-2">
+                    {pages.map((page, index) => (
+                      <div key={page.id} className="h-12 rounded-lg border border-slate-200 bg-slate-50 px-3 flex items-center gap-2 text-xs text-slate-700">
+                        <span className="tabular-nums text-slate-400">{index + 1}</span>
+                        <span className="truncate">{page.name}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <div className="h-10 px-5 border-t border-slate-200 flex items-center justify-between text-[10px] text-slate-500">
+                <span>Active filters: {(dashboard.globalFilters || []).length}</span>
+                <span className="tabular-nums">Page 1 of {pages.length}</span>
+              </div>
+            </div>
           </div>
         )}
 

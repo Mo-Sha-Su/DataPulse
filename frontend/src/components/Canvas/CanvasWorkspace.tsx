@@ -3,6 +3,7 @@ import { Widget, Dataset, CanvasSettings, DataFilter, ReportPage } from '../../t
 import { WidgetCard } from '../Widget/WidgetCard';
 import { DataModelState } from '../../types/dataModel';
 import { getCanvasDimensionsFromSettings } from '../../utils/reportPageDimensions';
+import { filtersForWidget } from '../../utils/dataProcessor';
 import { Maximize2, Sliders, Check, X, Lock, Unlock, BarChart3 } from 'lucide-react';
 import { useLanguage } from '../../i18n/LanguageContext';
 
@@ -17,12 +18,14 @@ interface Props {
   selectedWidgetId: string | null;
   configuringWidgetId?: string | null;
   isPreviewMode?: boolean;
+  is3dEnabled?: boolean;
   onSelectWidget: (widgetId: string | null) => void;
   onUpdateWidgetPosition: (widgetId: string, x: number, y: number, width: number, height: number) => void;
   onDuplicateWidget: (widgetId: string) => void;
   onDeleteWidget: (widgetId: string) => void;
   onOpenWidgetConfig: (widgetId: string) => void;
   onUpdateCanvas?: (updatedCanvas: Partial<CanvasSettings>) => void;
+  onSelectPage?: (pageId: string) => void;
 }
 
 export const CanvasWorkspace: React.FC<Props> = ({
@@ -36,12 +39,14 @@ export const CanvasWorkspace: React.FC<Props> = ({
   selectedWidgetId,
   configuringWidgetId,
   isPreviewMode = false,
+  is3dEnabled = true,
   onSelectWidget,
   onUpdateWidgetPosition,
   onDuplicateWidget,
   onDeleteWidget,
   onOpenWidgetConfig,
   onUpdateCanvas,
+  onSelectPage,
 }) => {
   const { t } = useLanguage();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -185,6 +190,25 @@ export const CanvasWorkspace: React.FC<Props> = ({
       }}
       className="flex-1 min-w-0 h-full overflow-auto bg-slate-200/80 relative p-3 sm:p-6 md:p-8 pb-20 lg:pb-8 flex flex-col items-center select-none"
     >
+      {pages.length > 1 && !isPreviewMode && (
+        <aside className="fixed start-4 top-24 z-20 w-44 hidden xl:flex flex-col rounded-xl border border-slate-200 bg-white/95 backdrop-blur-md shadow-lg overflow-hidden">
+          <div className="px-3 py-2.5 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500">Page outline</div>
+          <nav className="p-1.5 space-y-0.5 max-h-64 overflow-auto">
+            {pages.map((page, index) => (
+              <button
+                key={page.id}
+                type="button"
+                onClick={() => onSelectPage?.(page.id)}
+                className={`w-full h-8 px-2 rounded-lg text-xs text-start truncate flex items-center gap-2 cursor-pointer ${activePageId === page.id ? 'bg-sky-50 text-sky-700 font-bold' : 'text-slate-600 hover:bg-slate-50'}`}
+              >
+                <span className="tabular-nums text-[10px] text-slate-400">{String(index + 1).padStart(2, '0')}</span>
+                <span className="truncate">{page.name}</span>
+              </button>
+            ))}
+          </nav>
+        </aside>
+      )}
+
       {/* Zoom-adjusted layout footprint prevents phantom horizontal overflow when zoomed out */}
       <div
         dir="ltr"
@@ -228,7 +252,7 @@ export const CanvasWorkspace: React.FC<Props> = ({
           )}
 
           {/* Grid Pattern Overlay */}
-          {canvas.showGrid && (
+          {!isPreviewMode && canvas.showGrid && (
             <div
               data-no-print="true"
               className="absolute inset-0 pointer-events-none opacity-20"
@@ -246,11 +270,12 @@ export const CanvasWorkspace: React.FC<Props> = ({
               widget={widget}
               datasets={datasets}
               canvas={canvas}
-              globalFilters={globalFilters}
+              globalFilters={filtersForWidget(globalFilters, widget.id)}
               dataModel={dataModel}
               isSelected={selectedWidgetId === widget.id}
               isConfiguring={configuringWidgetId === widget.id}
               isPreviewMode={isPreviewMode}
+              is3dEnabled={is3dEnabled}
               onSelect={(id) => onSelectWidget(id)}
               onUpdatePosition={onUpdateWidgetPosition}
               onDuplicate={onDuplicateWidget}

@@ -106,7 +106,8 @@ export const TableCard: React.FC<Props> = ({
             {showMenu && (
               <div
                 onMouseDown={(e) => e.stopPropagation()}
-                className="absolute end-0 mt-1 w-40 bg-white border border-slate-200 rounded-xl shadow-xl py-1 z-50 text-slate-800 text-xs animate-in fade-in zoom-in-95 duration-100"
+                data-dropdown="true"
+                className="absolute end-0 mt-1 w-40 bg-white border border-slate-200 rounded-xl shadow-xl py-1 text-slate-800 text-xs animate-in fade-in zoom-in-95 duration-100"
               >
                 <button
                   type="button"

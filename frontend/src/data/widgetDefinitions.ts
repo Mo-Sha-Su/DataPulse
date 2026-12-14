@@ -184,15 +184,6 @@ export const WIDGET_DEFINITIONS: WidgetTypeDefinition[] = [
     defaultWidth: 320,
     defaultHeight: 140,
   },
-  {
-    type: 'forecast',
-    name: 'Forecast Chart',
-    category: 'analytics',
-    description: 'Embed a live Forecast Studio projection with confidence bands and What-If scenarios.',
-    iconName: 'TrendingUp',
-    defaultWidth: 520,
-    defaultHeight: 340,
-  },
 
   // --- 3D GRAPHS (11 Types) ---
   {

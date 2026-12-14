@@ -1,10 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { DataFilter, Dataset, DatasetColumn } from '../../types/dashboard';
+import { DataFilter, Dataset, DatasetColumn, Widget } from '../../types/dashboard';
 import { applyFilters } from '../../utils/dataProcessor';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { Button } from '../../ui';
 import {
-  Plus,
   X,
   Search,
   ChevronLeft,
@@ -15,6 +14,7 @@ import {
 
 interface Props {
   datasets: Dataset[];
+  widgets: Widget[];
   globalFilters: DataFilter[];
   onUpdateGlobalFilters: (filters: DataFilter[]) => void;
   isPopoverOpenExternal?: boolean;
@@ -68,6 +68,7 @@ function sameFilterTarget(
 
 export const GlobalFilterBar: React.FC<Props> = ({
   datasets = [],
+  widgets = [],
   globalFilters = [],
   onUpdateGlobalFilters,
   isPopoverOpenExternal,
@@ -86,6 +87,7 @@ export const GlobalFilterBar: React.FC<Props> = ({
   const [selectedValues, setSelectedValues] = useState<(string | number)[]>([]);
   const [minInput, setMinInput] = useState('');
   const [maxInput, setMaxInput] = useState('');
+  const [filterWidgetId, setFilterWidgetId] = useState('all');
 
   const anchorRef = useRef<HTMLDivElement>(null);
 
@@ -112,8 +114,10 @@ export const GlobalFilterBar: React.FC<Props> = ({
   };
 
   const openValueStep = (colTarget: TargetColumn) => {
+    const widgetId = filterWidgetId === 'all' ? undefined : filterWidgetId;
     const existing = activeFilters.find((f) =>
       sameFilterTarget(f, colTarget.datasetId, colTarget.column, datasets[0]?.id)
+      && f.widgetId === widgetId
     );
     setTarget(colTarget);
     setValSearch('');
@@ -257,8 +261,10 @@ export const GlobalFilterBar: React.FC<Props> = ({
   const handleApplyFilter = () => {
     if (!target) return;
 
+    const widgetId = filterWidgetId === 'all' ? undefined : filterWidgetId;
     const existingIdx = globalFilters.findIndex((f) =>
       sameFilterTarget(f, target.datasetId, target.column, datasets[0]?.id)
+      && f.widgetId === widgetId
     );
 
     let nextFilter: DataFilter | null = null;
@@ -272,6 +278,7 @@ export const GlobalFilterBar: React.FC<Props> = ({
         nextFilter = {
           id: existingIdx >= 0 ? globalFilters[existingIdx].id : `filter_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
           datasetId: target.datasetId,
+          ...(widgetId ? { widgetId } : {}),
           column: target.column,
           ...(validMin !== undefined ? { min: validMin } : {}),
           ...(validMax !== undefined ? { max: validMax } : {}),
@@ -281,21 +288,38 @@ export const GlobalFilterBar: React.FC<Props> = ({
       nextFilter = {
         id: existingIdx >= 0 ? globalFilters[existingIdx].id : `filter_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         datasetId: target.datasetId,
+        ...(widgetId ? { widgetId } : {}),
         column: target.column,
         values: selectedValues,
       };
     }
 
-    let nextFilters: DataFilter[];
     if (!nextFilter) {
-      nextFilters = globalFilters.filter((_, idx) => idx !== existingIdx);
-    } else if (existingIdx >= 0) {
-      nextFilters = globalFilters.map((f, idx) => (idx === existingIdx ? nextFilter! : f));
-    } else {
-      nextFilters = [...globalFilters, nextFilter];
+      closePopover();
+      return;
     }
 
+    const nextFilters = existingIdx >= 0
+      ? globalFilters.map((filter, index) => (index === existingIdx ? nextFilter! : filter))
+      : [...globalFilters, nextFilter];
+
     onUpdateGlobalFilters(nextFilters);
+    closePopover();
+  };
+
+  const getCurrentFilterIndex = () => {
+    if (!target) return -1;
+    const widgetId = filterWidgetId === 'all' ? undefined : filterWidgetId;
+    return globalFilters.findIndex((filter) =>
+      sameFilterTarget(filter, target.datasetId, target.column, datasets[0]?.id)
+      && filter.widgetId === widgetId
+    );
+  };
+
+  const handleUnapplyFilter = () => {
+    const filterIndex = getCurrentFilterIndex();
+    if (filterIndex < 0) return;
+    onUpdateGlobalFilters(globalFilters.filter((_, index) => index !== filterIndex));
     closePopover();
   };
 
@@ -319,28 +343,36 @@ export const GlobalFilterBar: React.FC<Props> = ({
   };
 
   return (
-    <div className="w-full bg-white border-b border-slate-200 z-10 shadow-2xs">
-      <div className="px-4 py-1.5 flex items-center justify-between gap-3 text-xs">
+    <div className="contents">
+      <div className="contents">
         {/* Start: Add Filter Popover Anchor + Active Filter Chips */}
-        <div className="flex items-center gap-2 flex-1 min-w-0">
-          <div className="relative shrink-0" ref={anchorRef}>
-            <Button
-              variant={activeFilters.length > 0 ? 'lab' : 'secondary'}
-              size="sm"
-              onClick={() => (isOpen ? closePopover() : openColumnStep())}
-              icon={<Plus className="w-3.5 h-3.5" />}
-              aria-expanded={isOpen}
-              aria-haspopup="dialog"
-            >
-              {t('filterAddBtn')}
-            </Button>
-
+        <div className="contents">
+          <div className="contents" ref={anchorRef}>
             {isOpen && (
               <div
                 role="dialog"
                 aria-label={step === 'column' ? t('filterChooseColumn') : target?.column || t('filterAddBtn')}
-                className="absolute top-full start-0 mt-1.5 z-50 w-80 bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden text-xs text-slate-800"
+                data-dropdown="true"
+                className="fixed top-20 end-4 w-80 max-w-[calc(100vw-2rem)] bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden text-xs text-slate-800"
               >
+                <div className="px-3 py-2 border-b border-slate-100 bg-slate-50/70 flex items-center gap-2">
+                  <label htmlFor="filter-apply-scope" className="text-[11px] font-semibold text-slate-600 shrink-0">
+                    {t('filterApplyTo')}
+                  </label>
+                  <select
+                    id="filter-apply-scope"
+                    value={filterWidgetId}
+                    onChange={(event) => setFilterWidgetId(event.target.value)}
+                    className="min-w-0 flex-1 bg-white border border-slate-200 rounded-md px-2 py-1 text-[11px] font-semibold text-slate-700 focus:outline-none focus:border-sky-500"
+                  >
+                    <option value="all">{t('filterApplyWhole')}</option>
+                    {widgets.filter((widget) => widget.type !== 'textbox').map((widget) => (
+                      <option key={widget.id} value={widget.id}>
+                        {widget.config.title || widget.title || t('filterApplyChart')}
+                      </option>
+                    ))}
+                  </select>
+                </div>
                 {step === 'column' ? (
                   <div className="flex flex-col max-h-96">
                     <div className="px-3 py-2.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
@@ -508,13 +540,25 @@ export const GlobalFilterBar: React.FC<Props> = ({
                           </label>
                         </div>
 
-                        <div className="flex items-center justify-end gap-2 pt-1">
+                        <div className="flex items-center justify-between gap-2 pt-1">
                           <Button variant="ghost" size="sm" onClick={closePopover}>
                             {t('filterCancel')}
                           </Button>
-                          <Button type="submit" variant="primary" size="sm">
-                            {t('filterApply')}
-                          </Button>
+                          <div className="flex items-center gap-2">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={getCurrentFilterIndex() < 0}
+                              onClick={handleUnapplyFilter}
+                              className="text-rose-600 hover:text-rose-700 hover:bg-rose-50"
+                            >
+                              {t('filterUnapply')}
+                            </Button>
+                            <Button type="submit" variant="primary" size="sm">
+                              {t('filterApply')}
+                            </Button>
+                          </div>
                         </div>
                       </form>
                     ) : (
@@ -593,13 +637,24 @@ export const GlobalFilterBar: React.FC<Props> = ({
                           </div>
                         )}
 
-                        <div className="p-2.5 border-t border-slate-100 flex items-center justify-end gap-2 bg-slate-50/60">
+                        <div className="p-2.5 border-t border-slate-100 flex items-center justify-between gap-2 bg-slate-50/60">
                           <Button variant="ghost" size="sm" onClick={closePopover}>
                             {t('filterCancel')}
                           </Button>
-                          <Button variant="primary" size="sm" onClick={handleApplyFilter}>
-                            {t('filterApply')}
-                          </Button>
+                          <div className="flex items-center gap-2">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              disabled={getCurrentFilterIndex() < 0}
+                              onClick={handleUnapplyFilter}
+                              className="text-rose-600 hover:text-rose-700 hover:bg-rose-50"
+                            >
+                              {t('filterUnapply')}
+                            </Button>
+                            <Button variant="primary" size="sm" onClick={handleApplyFilter}>
+                              {t('filterApply')}
+                            </Button>
+                          </div>
                         </div>
                       </div>
                     )}
@@ -610,7 +665,7 @@ export const GlobalFilterBar: React.FC<Props> = ({
           </div>
 
           {/* Active Filter Chips */}
-          <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 min-w-0">
+          <div className="hidden">
             {activeFilters.map((f) => {
               const summary = formatFilterSummary(f);
               const fullTitle = f.values?.length
@@ -648,7 +703,7 @@ export const GlobalFilterBar: React.FC<Props> = ({
         </div>
 
         {/* End: Row Counter & Clear All */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="hidden">
           {primaryDataset && (
             <span className="text-[11px] text-slate-500 font-medium hidden md:inline">
               {t('filterRowsOf', {
@@ -659,14 +714,19 @@ export const GlobalFilterBar: React.FC<Props> = ({
           )}
 
           {activeFilters.length > 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => onUpdateGlobalFilters([])}
-              className="text-rose-600 hover:text-rose-700 hover:bg-rose-50"
-            >
-              {t('filterBarClearAll')}
-            </Button>
+            <div className="flex items-center gap-1.5">
+              <span className="h-6 min-w-6 px-1.5 rounded-full bg-sky-50 border border-sky-200 text-sky-700 font-bold tabular-nums grid place-items-center">
+                {activeFilters.length}
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => onUpdateGlobalFilters([])}
+                className="text-rose-600 hover:text-rose-700 hover:bg-rose-50"
+              >
+                {t('filterBarClearAll')}
+              </Button>
+            </div>
           )}
         </div>
       </div>
@@ -675,7 +735,7 @@ export const GlobalFilterBar: React.FC<Props> = ({
       {droppedLegacyCount > 0 && (
         <div
           role="status"
-          className="px-4 py-1.5 bg-amber-50 border-t border-amber-200/80 text-amber-900 text-[11px] font-medium flex items-center justify-between gap-2"
+          className="hidden"
         >
           <span className="flex items-center gap-1.5">
             <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />

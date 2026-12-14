@@ -75,6 +75,14 @@ body {
   overflow-x: clip;
 }
 
+/* Dropdowns, popovers, and menu sheets always outrank page and canvas chrome. */
+[role="menu"],
+[role="listbox"],
+[data-dropdown="true"],
+.dp-dropdown {
+  z-index: 1200 !important;
+}
+
 h1, h2, h3 {
   text-wrap: balance;
 }

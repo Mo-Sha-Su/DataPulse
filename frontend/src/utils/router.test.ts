@@ -66,13 +66,10 @@ describe('Router path parsing (pathToRoute)', () => {
     });
   });
 
-  it('parses Forecast Studio routes under /forecasts and /forecasts/:id', () => {
-    expect(pathToRoute('/forecasts')).toEqual({ page: 'forecasts' });
-    expect(pathToRoute('/forecast-studio')).toEqual({ page: 'forecasts' });
-    expect(pathToRoute('/forecasts/fc_123')).toEqual({
-      page: 'forecasts',
-      forecastId: 'fc_123',
-    });
+
+  it('parses admin routes', () => {
+    expect(pathToRoute('/admin')).toEqual({ page: 'admin' });
+    expect(pathToRoute('/admin/users/user-123')).toEqual({ page: 'admin', userId: 'user-123' });
   });
 
   it('falls back unknown routes to home', () => {
@@ -96,8 +93,8 @@ describe('Router path formatting (routeToPath)', () => {
     expect(routeToPath({ page: 'data_lab', datasetId: 'ds_99' })).toBe('/data/lab/ds_99');
     expect(routeToPath({ page: 'data_lab', dashboardId: 'dash_9' })).toBe('/dashboards/dash_9/lab');
     expect(routeToPath({ page: 'sample_graphs' })).toBe('/gallery');
-    expect(routeToPath({ page: 'forecasts' })).toBe('/forecasts');
-    expect(routeToPath({ page: 'forecasts', forecastId: 'fc_123' })).toBe('/forecasts/fc_123');
+    expect(routeToPath({ page: 'admin' })).toBe('/admin');
+    expect(routeToPath({ page: 'admin', userId: 'user-123' })).toBe('/admin/users/user-123');
   });
 });
 
@@ -107,7 +104,7 @@ describe('Protected routes and route resolution', () => {
     expect(isRouteProtected({ page: 'bench' })).toBe(true);
     expect(isRouteProtected({ page: 'data_hub' })).toBe(true);
     expect(isRouteProtected({ page: 'data_lab' })).toBe(true);
-    expect(isRouteProtected({ page: 'forecasts' })).toBe(true);
+    expect(isRouteProtected({ page: 'admin' })).toBe(true);
 
     expect(isRouteProtected({ page: 'home' })).toBe(false);
     expect(isRouteProtected({ page: 'features' })).toBe(false);

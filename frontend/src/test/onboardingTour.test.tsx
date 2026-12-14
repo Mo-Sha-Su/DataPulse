@@ -36,14 +36,13 @@ function renderWithLanguage(lang: Language, element: React.ReactElement): string
 }
 
 describe('Interactive Visual Welcome Tour (OnboardingTourModal)', () => {
-  it('defines all 8 guided product tour steps in plain business workflow order', () => {
+  it('defines all 7 guided product tour steps in plain business workflow order', () => {
     expect(TOUR_STEPS_META.map((s) => s.id)).toEqual([
       'welcome',
       'data-hub',
       'data-lab',
       'data-model',
       'dashboard-builder',
-      'forecast-studio',
       'reports',
       'getting-started',
     ]);
@@ -59,7 +58,7 @@ describe('Interactive Visual Welcome Tour (OnboardingTourModal)', () => {
     expect(html).toBe('');
   });
 
-  it('renders accessible dialog, 8 step tabs, beginner-friendly workflow visual, and controls in English (LTR)', () => {
+  it('renders accessible dialog, 7 step tabs, beginner-friendly workflow visual, and controls in English (LTR)', () => {
     const html = renderWithLanguage(
       'en',
       <OnboardingTourModal isOpen={true} onClose={noop} isAuthenticated={true} />
@@ -67,19 +66,18 @@ describe('Interactive Visual Welcome Tour (OnboardingTourModal)', () => {
 
     expect(html).toContain('role="dialog"');
     expect(html).toContain('aria-modal="true"');
-    expect(html).toContain('Step 1 of 8');
+    expect(html).toContain('Step 1 of 7');
     expect(html).toContain('Welcome to Data Pulse');
     expect(html).toContain('1. Upload Files');
     expect(html).toContain('2. Clean Up');
     expect(html).toContain('3. Dashboards &amp; PDFs');
-    expect(html).toContain('4. Forecast Future');
     expect(html).toContain('Good to know');
     expect(html).toContain('Skip Tour');
     expect(html).toContain('Back');
     expect(html).toContain('Next');
 
-    // All 8 step tabs rendered for navigation
-    for (let step = 1; step <= 8; step += 1) {
+    // All 7 step tabs rendered for navigation
+    for (let step = 1; step <= 7; step += 1) {
       expect(html).toContain(`Go to step ${step}`);
     }
   });
@@ -92,7 +90,6 @@ describe('Interactive Visual Welcome Tour (OnboardingTourModal)', () => {
       'tourS3Title', 'tourS3Desc', 'tourS3Tip',
       'tourS4Title', 'tourS4Desc', 'tourS4Tip',
       'tourS5Title', 'tourS5Desc', 'tourS5Tip',
-      'tourFcTitle', 'tourFcDesc', 'tourFcTip',
       'tourS6Title', 'tourS6Desc', 'tourS6Tip',
       'tourS7Title', 'tourS7Desc', 'tourS7Tip',
     ] as const;
@@ -107,13 +104,13 @@ describe('Interactive Visual Welcome Tour (OnboardingTourModal)', () => {
     }
   });
 
-  it('renders fully localized Arabic (RTL) copy for the 8-step tour modal', () => {
+  it('renders fully localized Arabic (RTL) copy for the 7-step tour modal', () => {
     const html = renderWithLanguage(
       'ar',
       <OnboardingTourModal isOpen={true} onClose={noop} isAuthenticated={true} />
     );
 
-    expect(html).toContain('الخطوة 1 من 8');
+    expect(html).toContain('الخطوة 1 من 7');
     expect(html).toContain('مرحباً بك في داتا بلس');
     expect(html).toContain('معلومة مفيدة');
     expect(html).toContain('تخطي الجولة');

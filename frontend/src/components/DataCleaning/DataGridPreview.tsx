@@ -897,7 +897,7 @@ export const DataGridPreview: React.FC<Props> = ({
 
                           {/* Data Type Selection Dropdown */}
                           {activeTypeCol === col.name && (
-                            <div className="absolute top-full start-0 mt-1 w-44 bg-white border border-slate-200 rounded-xl shadow-xl z-50 p-1 text-xs text-slate-800 animate-in fade-in zoom-in-95 duration-75">
+                            <div data-dropdown="true" className="absolute top-full start-0 mt-1 w-44 bg-white border border-slate-200 rounded-xl shadow-xl p-1 text-xs text-slate-800 animate-in fade-in zoom-in-95 duration-75">
                               <span className="text-[10px] font-bold text-slate-400 px-2 py-1 uppercase tracking-wider block">
                                 {t('labGridChangeType')}
                               </span>
@@ -980,7 +980,7 @@ export const DataGridPreview: React.FC<Props> = ({
 
                           {/* Column Dropdown Menu */}
                           {activeMenuCol === col.name && (
-                            <div className="absolute top-full end-0 mt-1 w-52 bg-white border border-slate-200 rounded-xl shadow-xl z-50 p-1 text-xs text-slate-800 animate-in fade-in zoom-in-95 duration-75">
+                            <div data-dropdown="true" className="absolute top-full end-0 mt-1 w-52 bg-white border border-slate-200 rounded-xl shadow-xl p-1 text-xs text-slate-800 animate-in fade-in zoom-in-95 duration-75">
                               <button
                                 type="button"
                                 onClick={(e) => {
@@ -1397,7 +1397,7 @@ export const DataGridPreview: React.FC<Props> = ({
               top: Math.max(8, Math.min(contextMenu.y, typeof window !== 'undefined' ? window.innerHeight - 360 : 400)),
               left: Math.max(8, Math.min(contextMenu.x, typeof window !== 'undefined' ? window.innerWidth - 248 : 400)),
             }}
-            className="fixed z-50 w-60 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-16px)] overflow-y-auto rounded-xl bg-slate-900 border border-slate-800 shadow-2xl py-1 text-xs text-slate-200 select-none animate-in fade-in duration-75"
+            className="fixed w-60 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-16px)] overflow-y-auto rounded-xl bg-slate-900 border border-slate-800 shadow-2xl py-1 text-xs text-slate-200 select-none animate-in fade-in duration-75"
             onClick={(e) => e.stopPropagation()}
             onMouseDown={(e) => e.stopPropagation()}
           >

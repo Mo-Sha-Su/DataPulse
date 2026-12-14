@@ -110,7 +110,8 @@ export const ColumnHeaderFilterDropdown: React.FC<Props> = ({
 
   return (
     <div
-      className="absolute top-full start-0 mt-1 w-72 bg-white border border-slate-200 rounded-xl shadow-2xl z-50 p-2 text-xs text-slate-800 animate-in fade-in zoom-in-95 duration-100 select-none"
+      data-dropdown="true"
+      className="absolute top-full start-0 mt-1 w-72 bg-white border border-slate-200 rounded-xl shadow-2xl p-2 text-xs text-slate-800 animate-in fade-in zoom-in-95 duration-100 select-none"
       onClick={(e) => e.stopPropagation()}
     >
       {/* SORTING ACTIONS */}

@@ -16,14 +16,14 @@ export type AppRoute =
   | { page: 'data_hub' }
   | { page: 'sample_graphs' }
   | { page: 'data_lab'; datasetId?: string; dashboardId?: string }
-  | { page: 'forecasts'; forecastId?: string; datasetId?: string };
+  | { page: 'admin'; userId?: string };
 
 export const PROTECTED_PAGES: ReadonlySet<string> = new Set([
   'dashboard_hub',
   'bench',
   'data_hub',
   'data_lab',
-  'forecasts',
+  'admin',
 ]);
 
 function safeDecode(segment: string): string {
@@ -106,13 +106,11 @@ export function pathToRoute(pathname: string): AppRoute {
     case 'sample-graphs':
     case 'sample_graphs':
       return { page: 'sample_graphs' };
-    case 'forecasts':
-    case 'forecast-studio':
-    case 'forecast_studio':
-      if (parts.length > 1) {
-        return { page: 'forecasts', forecastId: safeDecode(parts.slice(1).join('/')) };
+    case 'admin':
+      if (parts.length >= 3 && parts[1].toLowerCase() === 'users') {
+        return { page: 'admin', userId: safeDecode(parts.slice(2).join('/')) };
       }
-      return { page: 'forecasts' };
+      return { page: 'admin' };
     default:
       return { page: 'home' };
   }
@@ -148,8 +146,8 @@ export function routeToPath(route: AppRoute): string {
       return route.datasetId ? `/data/lab/${encodeURIComponent(route.datasetId)}` : '/data/lab';
     case 'sample_graphs':
       return '/gallery';
-    case 'forecasts':
-      return route.forecastId ? `/forecasts/${encodeURIComponent(route.forecastId)}` : '/forecasts';
+    case 'admin':
+      return route.userId ? `/admin/users/${encodeURIComponent(route.userId)}` : '/admin';
     default:
       return '/';
   }

@@ -15,12 +15,15 @@ import { Dataset } from '../../types/dashboard';
 import { saveGlobalDataset } from '../../services/globalDatasetService';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { Modal, Button, FieldLabel, Input, Select } from '../../ui';
+import { BASIC_PLAN_LIMITS, isBasicPlan } from '../../utils/planLimits';
 
 export interface DatasetImportModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialFile?: File | null;
   onDatasetImported?: (dataset: Dataset) => Promise<void> | void;
+  plan?: string;
+  existingDatasetCount?: number;
 }
 
 export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
@@ -28,11 +31,15 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
   onClose,
   initialFile,
   onDatasetImported,
+  plan = 'basic',
+  existingDatasetCount = 0,
 }) => {
   const { t } = useLanguage();
+  const basicPlan = isBasicPlan(plan);
+  const fileLimitReached = basicPlan && existingDatasetCount >= BASIC_PLAN_LIMITS.spreadsheets;
   const fileInputId = useId();
 
-  const [currentFile, setCurrentFile] = useState<File | null>(initialFile || null);
+  const [currentFile, setCurrentFile] = useState<File | null>(null);
   const [fileBytes, setFileBytes] = useState<Uint8Array | null>(null);
 
   // Settings
@@ -54,13 +61,24 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
   // Load initial file when modal opens or initialFile changes
   useEffect(() => {
     if (initialFile) {
+      if (basicPlan && existingDatasetCount >= BASIC_PLAN_LIMITS.spreadsheets) {
+        setCurrentFile(null);
+        setParseError(null);
+        setSaveError(t('basicSpreadsheetCountLimit'));
+        return;
+      }
+      if (basicPlan && initialFile.size > BASIC_PLAN_LIMITS.fileSizeBytes) {
+        setCurrentFile(null);
+        setParseError(t('basicSpreadsheetFileSizeLimit'));
+        return;
+      }
       setCurrentFile(initialFile);
       setEncoding('auto');
       setSeparator('auto');
       setSelectedSheet('');
       setSaveError(null);
     }
-  }, [initialFile]);
+  }, [initialFile, basicPlan, existingDatasetCount, t]);
 
   // Read file as bytes whenever currentFile changes
   useEffect(() => {
@@ -107,6 +125,11 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
       .then((res) => {
         if (!active) return;
         setParseResult(res);
+        if (basicPlan && (res.rowCount > BASIC_PLAN_LIMITS.rowsPerSpreadsheet || res.columnCount > BASIC_PLAN_LIMITS.columnsPerSpreadsheet)) {
+          setParseError(t('basicSpreadsheetShapeLimit'));
+          setIsParsing(false);
+          return;
+        }
         if (!datasetName || datasetName === (parseResult?.name || '')) {
           setDatasetName(res.name);
         }
@@ -124,30 +147,53 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
     return () => {
       active = false;
     };
-  }, [fileBytes, encoding, separator, selectedSheet]);
+  }, [fileBytes, encoding, separator, selectedSheet, basicPlan, t]);
+
+  const acceptFile = (file: File) => {
+    setSaveError(null);
+    setParseError(null);
+    if (fileLimitReached) {
+      setCurrentFile(null);
+      setSaveError(t('basicSpreadsheetCountLimit'));
+      return;
+    }
+    if (basicPlan && file.size > BASIC_PLAN_LIMITS.fileSizeBytes) {
+      setCurrentFile(null);
+      setParseError(t('basicSpreadsheetFileSizeLimit'));
+      return;
+    }
+    setCurrentFile(file);
+    setEncoding('auto');
+    setSeparator('auto');
+    setSelectedSheet('');
+  };
 
   const handleFileDrop = (e: React.DragEvent) => {
     e.preventDefault();
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      setCurrentFile(e.dataTransfer.files[0]);
-      setEncoding('auto');
-      setSeparator('auto');
-      setSelectedSheet('');
-      setSaveError(null);
+      acceptFile(e.dataTransfer.files[0]);
     }
   };
 
   const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
-      setCurrentFile(e.target.files[0]);
-      setEncoding('auto');
-      setSeparator('auto');
-      setSelectedSheet('');
-      setSaveError(null);
+      acceptFile(e.target.files[0]);
     }
   };
 
   const handleImport = async () => {
+    if (fileLimitReached) {
+      setSaveError(t('basicSpreadsheetCountLimit'));
+      return;
+    }
+    if (basicPlan && currentFile && currentFile.size > BASIC_PLAN_LIMITS.fileSizeBytes) {
+      setParseError(t('basicSpreadsheetFileSizeLimit'));
+      return;
+    }
+    if (basicPlan && parseResult && (parseResult.rowCount > BASIC_PLAN_LIMITS.rowsPerSpreadsheet || parseResult.columnCount > BASIC_PLAN_LIMITS.columnsPerSpreadsheet)) {
+      setParseError(t('basicSpreadsheetShapeLimit'));
+      return;
+    }
     if (!parseResult || parseResult.rows.length === 0) {
       setSaveError(t('importErrorNoRows'));
       return;
@@ -171,6 +217,7 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
         cleanedData: parseResult.rows,
         uploadedAt: now.replace('T', ' ').substring(0, 16),
         sourceType: parseResult.fileType === 'excel' ? 'excel' : 'csv',
+          sourceFileSizeBytes: currentFile?.size,
         tags: ['Neon DB', parseResult.fileType.toUpperCase()],
       };
 
@@ -221,7 +268,7 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
             variant="primary"
             size="md"
             onClick={handleImport}
-            disabled={!parseResult || parseResult.rows.length === 0 || isSaving || isParsing}
+            disabled={!parseResult || parseResult.rows.length === 0 || Boolean(parseError) || fileLimitReached || isSaving || isParsing}
             icon={isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Database className="w-4 h-4" />}
           >
             {isSaving ? (
@@ -237,6 +284,21 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
       }
     >
       <div className="space-y-5 min-w-0">
+        {basicPlan && (
+          <div className="rounded-lg border border-sky-100 bg-sky-50 px-3 py-2 text-[11px] text-sky-800">
+            {t('basicSpreadsheetImportLimits')}
+          </div>
+        )}
+        {fileLimitReached && (
+          <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            {t('basicSpreadsheetCountLimit')}
+          </div>
+        )}
+        {parseError && !currentFile && (
+          <div role="alert" className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">
+            {parseError}
+          </div>
+        )}
         {/* File Picker or Info Banner */}
         {!currentFile ? (
           <div
@@ -415,7 +477,7 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
               </div>
             )}
 
-            {parseError && (
+            {parseError && currentFile && (
               <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">
                 {parseError}
               </div>

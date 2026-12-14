@@ -4,6 +4,7 @@ export interface User {
   last_name: string;
   email: string;
   role: string;
+  plan?: 'basic' | 'upgrade' | 'enterprise' | string;
 }
 
 export interface AuthResponse {

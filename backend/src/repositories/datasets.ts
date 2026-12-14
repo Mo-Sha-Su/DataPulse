@@ -18,6 +18,7 @@ export interface DatasetInput {
   source_type?: string;
   sourceFile?: string;
   source_file?: string;
+  sourceFileSizeBytes?: number;
   columns?: any[];
   data?: Record<string, any>[];
   cleanedData?: Record<string, any>[] | null;

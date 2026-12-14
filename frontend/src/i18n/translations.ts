@@ -23,6 +23,8 @@ export interface Translations {
   getStartedFree: string;
   logOut: string;
   account: string;
+  currentPlan: string;
+  viewPlans: string;
   quickTour: string;
   help: string;
   settings: string;
@@ -1329,7 +1331,11 @@ export interface Translations {
   pricingPerMonth: string;
   pricingPlanFreeName: string; pricingPlanFreeBadge: string; pricingPlanFreeDesc: string; pricingPlanFreeCta: string;
   pricingPlanFreeF1: string; pricingPlanFreeF2: string; pricingPlanFreeF3: string; pricingPlanFreeF4: string;
-  pricingPlanFreeF5: string; pricingPlanFreeF6: string; pricingPlanFreeF7: string;
+  pricingPlanFreeF5: string; pricingPlanFreeF6: string; pricingPlanFreeF7: string; pricingPlanFreeF8: string; pricingPlanFreeF9: string;
+  basic3dUnavailable: string;
+  basicSpreadsheetCountLimit: string; basicSpreadsheetFileSizeLimit: string; basicSpreadsheetShapeLimit: string;
+  basicDashboardLimit: string; basicReportLimit: string;
+  basicSpreadsheetImportLimits: string;
   pricingPlanProName: string; pricingPlanProBadge: string; pricingPlanProOffer: string; pricingPlanProDesc: string; pricingPlanProCta: string;
   pricingPlanProF1: string; pricingPlanProF2: string; pricingPlanProF3: string; pricingPlanProF4: string;
   pricingPlanProF5: string; pricingPlanProF6: string; pricingPlanProF7: string; pricingPlanProF8: string;
@@ -1702,6 +1708,10 @@ export interface Translations {
   filterFromLabel: string;
   filterToLabel: string;
   filterApply: string;
+  filterUnapply: string;
+  filterApplyTo: string;
+  filterApplyWhole: string;
+  filterApplyChart: string;
   filterCancel: string;
   filterValuesLimitHint: string;
   filterSelectVisible: string;
@@ -2178,6 +2188,36 @@ export interface Translations {
   benchToggleLeft: string;
   benchToggleRight: string;
   sidebarWhenToUse: string;
+  adminArea: string;
+  adminOverview: string;
+  adminUsers: string;
+  adminForecastJobs: string;
+  adminAudit: string;
+  adminSystemHealth: string;
+  adminLoading: string;
+  adminError: string;
+  adminRetry: string;
+  adminNoUsers: string;
+  adminNoForecasts: string;
+  adminNoAudit: string;
+  adminSearchUsers: string;
+  adminRole: string;
+  adminStatus: string;
+  adminActive: string;
+  adminSuspended: string;
+  adminSuspend: string;
+  adminActivate: string;
+  adminResetPassword: string;
+  adminDeleteUser: string;
+  adminDeleteConfirm: string;
+  adminTemporaryPassword: string;
+  adminMarkFailed: string;
+  adminReleaseLock: string;
+  adminStuck: string;
+  adminStorage: string;
+  adminSignups7d: string;
+  adminSignups30d: string;
+  adminTotalUsers: string;
 }
 
 export const translations: Record<Language, Translations> = {
@@ -2197,6 +2237,8 @@ export const translations: Record<Language, Translations> = {
     getStartedFree: 'Get Started Free',
     logOut: 'Log out',
     account: 'Account',
+    currentPlan: 'Current plan',
+    viewPlans: 'View plans',
     quickTour: 'Show Welcome Tour',
     help: 'Help',
     settings: 'Settings',
@@ -3533,13 +3575,22 @@ export const translations: Record<Language, Translations> = {
     pricingPlanFreeBadge: 'Free Forever',
     pricingPlanFreeDesc: 'Great for small business owners, students, and anyone getting started.',
     pricingPlanFreeCta: 'Get Started Free',
-    pricingPlanFreeF1: 'Up to 5 Uploaded Spreadsheets',
-    pricingPlanFreeF2: 'Unlimited Dashboards & Reports',
-    pricingPlanFreeF3: 'Full Data Lab Spreadsheet Cleanup',
-    pricingPlanFreeF4: 'Easy Spreadsheet Linking',
-    pricingPlanFreeF5: 'All Standard Charts & Number Cards',
-    pricingPlanFreeF6: 'Automatic Cloud Saving',
-    pricingPlanFreeF7: 'Helpful Onboarding & Guides',
+    pricingPlanFreeF1: 'Up to 3 Uploaded Spreadsheets',
+    pricingPlanFreeF2: 'Up to 100,000 rows and 10 columns per spreadsheet',
+    pricingPlanFreeF3: 'Up to 100 MB per spreadsheet',
+    pricingPlanFreeF4: '2 Dashboards & 2 Reports',
+    pricingPlanFreeF5: 'Standard Charts & Number Cards (no 3D charts)',
+    pricingPlanFreeF6: 'Full Data Lab Spreadsheet Cleanup',
+    pricingPlanFreeF7: 'Easy Spreadsheet Linking',
+    pricingPlanFreeF8: 'Automatic Cloud Saving',
+    pricingPlanFreeF9: 'Helpful Onboarding & Guides',
+    basic3dUnavailable: '3D charts are available on the Upgrade plan.',
+    basicSpreadsheetCountLimit: 'The Basic plan allows up to 3 uploaded spreadsheets. Upgrade your plan to add more.',
+    basicSpreadsheetFileSizeLimit: 'Basic plan spreadsheets must be 100 MB or smaller.',
+    basicSpreadsheetShapeLimit: 'Basic plan spreadsheets can contain up to 100,000 rows and 10 columns.',
+    basicDashboardLimit: 'The Basic plan allows up to 2 dashboards.',
+    basicReportLimit: 'The Basic plan allows up to 2 reports.',
+    basicSpreadsheetImportLimits: 'Basic plan: up to 3 spreadsheets · 100 MB · 100,000 rows · 10 columns',
 
     pricingPlanProName: 'Upgrade',
     pricingPlanProBadge: 'Special Offer',
@@ -4037,6 +4088,10 @@ export const translations: Record<Language, Translations> = {
     filterFromLabel: 'From',
     filterToLabel: 'To',
     filterApply: 'Apply',
+    filterUnapply: 'Unapply',
+    filterApplyTo: 'Apply to',
+    filterApplyWhole: 'Whole dashboard / report',
+    filterApplyChart: 'Selected chart',
     filterCancel: 'Cancel',
     filterValuesLimitHint: 'Showing first 200 distinct values',
     filterSelectVisible: 'Select all',
@@ -4513,6 +4568,36 @@ export const translations: Record<Language, Translations> = {
     benchToggleLeft: 'Charts',
     benchToggleRight: 'Settings',
     sidebarWhenToUse: 'Best for',
+    adminArea: 'Admin',
+    adminOverview: 'Overview',
+    adminUsers: 'Users',
+    adminForecastJobs: 'Forecast Jobs',
+    adminAudit: 'Audit Log',
+    adminSystemHealth: 'System Health',
+    adminLoading: 'Loading administration data...',
+    adminError: 'Could not load administration data.',
+    adminRetry: 'Retry',
+    adminNoUsers: 'No users match these filters.',
+    adminNoForecasts: 'No forecast jobs match this filter.',
+    adminNoAudit: 'No audit entries found.',
+    adminSearchUsers: 'Search users by name or email',
+    adminRole: 'Role',
+    adminStatus: 'Status',
+    adminActive: 'Active',
+    adminSuspended: 'Suspended',
+    adminSuspend: 'Suspend',
+    adminActivate: 'Activate',
+    adminResetPassword: 'Reset password',
+    adminDeleteUser: 'Delete user',
+    adminDeleteConfirm: 'Type the user email to confirm deletion',
+    adminTemporaryPassword: 'Temporary password',
+    adminMarkFailed: 'Mark failed',
+    adminReleaseLock: 'Release lock',
+    adminStuck: 'Stuck',
+    adminStorage: 'Approximate storage',
+    adminSignups7d: 'Signups (7 days)',
+    adminSignups30d: 'Signups (30 days)',
+    adminTotalUsers: 'Total users',
   },
 
   ar: {
@@ -4531,6 +4616,8 @@ export const translations: Record<Language, Translations> = {
     getStartedFree: 'ابدأ مجاناً',
     logOut: 'تسجيل الخروج',
     account: 'الحساب',
+    currentPlan: 'الباقة الحالية',
+    viewPlans: 'عرض الباقات',
     quickTour: 'عرض الجولة الترحيبية',
     help: 'المساعدة',
     settings: 'الإعدادات',
@@ -5866,13 +5953,22 @@ export const translations: Record<Language, Translations> = {
     pricingPlanFreeBadge: 'مجاني للأبد',
     pricingPlanFreeDesc: 'مناسب لأصحاب الأعمال الصغيرة والطلاب وكل من يبدأ رحلته مع البيانات.',
     pricingPlanFreeCta: 'ابدأ مجاناً',
-    pricingPlanFreeF1: 'حتى 5 ملفات جداول مرفوعة',
-    pricingPlanFreeF2: 'لوحات تحكم وتقارير غير محدودة',
-    pricingPlanFreeF3: 'مختبر البيانات الكامل لتنظيف الجداول',
-    pricingPlanFreeF4: 'ربط سهل بين الجداول',
-    pricingPlanFreeF5: 'جميع الرسوم القياسية وبطاقات الأرقام',
-    pricingPlanFreeF6: 'حفظ سحابي تلقائي',
-    pricingPlanFreeF7: 'جولة ترحيبية وإرشادات مبسطة',
+    pricingPlanFreeF1: 'حتى 3 ملفات جداول مرفوعة',
+    pricingPlanFreeF2: 'حتى 100,000 صف و10 أعمدة لكل ملف',
+    pricingPlanFreeF3: 'حجم يصل إلى 100 ميجابايت لكل ملف',
+    pricingPlanFreeF4: 'لوحتا تحكم وتقريران',
+    pricingPlanFreeF5: 'رسوم قياسية وبطاقات أرقام (بدون رسوم ثلاثية الأبعاد)',
+    pricingPlanFreeF6: 'مختبر البيانات الكامل لتنظيف الجداول',
+    pricingPlanFreeF7: 'ربط سهل بين الجداول',
+    pricingPlanFreeF8: 'حفظ سحابي تلقائي',
+    pricingPlanFreeF9: 'جولة ترحيبية وإرشادات مبسطة',
+    basic3dUnavailable: 'الرسوم ثلاثية الأبعاد متاحة في باقة الترقية.',
+    basicSpreadsheetCountLimit: 'تتيح الباقة الأساسية رفع 3 ملفات جداول كحد أقصى. قم بالترقية لإضافة المزيد.',
+    basicSpreadsheetFileSizeLimit: 'يجب ألا يتجاوز حجم ملف الجدول 100 ميجابايت في الباقة الأساسية.',
+    basicSpreadsheetShapeLimit: 'تدعم الباقة الأساسية حتى 100,000 صف و10 أعمدة لكل ملف.',
+    basicDashboardLimit: 'تتيح الباقة الأساسية لوحتي تحكم كحد أقصى.',
+    basicReportLimit: 'تتيح الباقة الأساسية تقريرين كحد أقصى.',
+    basicSpreadsheetImportLimits: 'الباقة الأساسية: حتى 3 ملفات · 100 ميجابايت · 100,000 صف · 10 أعمدة',
 
     pricingPlanProName: 'الترقية',
     pricingPlanProBadge: 'عرض خاص',
@@ -6370,6 +6466,10 @@ export const translations: Record<Language, Translations> = {
     filterFromLabel: 'من',
     filterToLabel: 'إلى',
     filterApply: 'تطبيق',
+    filterUnapply: 'إلغاء التطبيق',
+    filterApplyTo: 'تطبيق على',
+    filterApplyWhole: 'لوحة التحكم / التقرير بالكامل',
+    filterApplyChart: 'الرسم المحدد',
     filterCancel: 'إلغاء',
     filterValuesLimitHint: 'عرض أول 200 قيمة مميزة',
     filterSelectVisible: 'تحديد الكل',
@@ -6846,5 +6946,35 @@ export const translations: Record<Language, Translations> = {
     benchToggleLeft: 'الرسوم',
     benchToggleRight: 'الإعدادات',
     sidebarWhenToUse: 'الأنسب لـ',
+    adminArea: 'الإدارة',
+    adminOverview: 'نظرة عامة',
+    adminUsers: 'المستخدمون',
+    adminForecastJobs: 'مهام التنبؤ',
+    adminAudit: 'سجل التدقيق',
+    adminSystemHealth: 'صحة النظام',
+    adminLoading: 'جار تحميل بيانات الإدارة...',
+    adminError: 'تعذر تحميل بيانات الإدارة.',
+    adminRetry: 'إعادة المحاولة',
+    adminNoUsers: 'لا يوجد مستخدمون مطابقون لهذه الفلاتر.',
+    adminNoForecasts: 'لا توجد مهام تنبؤ مطابقة لهذا الفلتر.',
+    adminNoAudit: 'لا توجد إدخالات في سجل التدقيق.',
+    adminSearchUsers: 'ابحث عن مستخدم بالاسم أو البريد الإلكتروني',
+    adminRole: 'الدور',
+    adminStatus: 'الحالة',
+    adminActive: 'نشط',
+    adminSuspended: 'معلق',
+    adminSuspend: 'تعليق',
+    adminActivate: 'تنشيط',
+    adminResetPassword: 'إعادة تعيين كلمة المرور',
+    adminDeleteUser: 'حذف المستخدم',
+    adminDeleteConfirm: 'اكتب بريد المستخدم الإلكتروني لتأكيد الحذف',
+    adminTemporaryPassword: 'كلمة مرور مؤقتة',
+    adminMarkFailed: 'وضع علامة فاشل',
+    adminReleaseLock: 'تحرير القفل',
+    adminStuck: 'معلق',
+    adminStorage: 'التخزين التقريبي',
+    adminSignups7d: 'التسجيلات (7 أيام)',
+    adminSignups30d: 'التسجيلات (30 يومًا)',
+    adminTotalUsers: 'إجمالي المستخدمين',
   },
 };

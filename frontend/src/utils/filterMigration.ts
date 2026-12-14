@@ -51,6 +51,10 @@ export function normalizeFilters(raw: unknown): { filters: DataFilter[]; dropped
       typeof rec.datasetId === 'string' && rec.datasetId.trim()
         ? rec.datasetId
         : undefined;
+    const widgetId =
+      typeof rec.widgetId === 'string' && rec.widgetId.trim()
+        ? rec.widgetId
+        : undefined;
 
     // New shape (no legacy operator)
     if (rec.operator === undefined) {
@@ -67,6 +71,7 @@ export function normalizeFilters(raw: unknown): { filters: DataFilter[]; dropped
         filters.push({
           id,
           ...(datasetId ? { datasetId } : {}),
+          ...(widgetId ? { widgetId } : {}),
           column,
           ...(values && values.length > 0 ? { values } : {}),
           ...(min !== undefined ? { min } : {}),
@@ -90,6 +95,7 @@ export function normalizeFilters(raw: unknown): { filters: DataFilter[]; dropped
         filters.push({
           id,
           ...(datasetId ? { datasetId } : {}),
+          ...(widgetId ? { widgetId } : {}),
           column,
           values: [normalizedVal],
         });
@@ -106,6 +112,7 @@ export function normalizeFilters(raw: unknown): { filters: DataFilter[]; dropped
         filters.push({
           id,
           ...(datasetId ? { datasetId } : {}),
+          ...(widgetId ? { widgetId } : {}),
           column,
           ...(min !== undefined ? { min } : {}),
           ...(max !== undefined ? { max } : {}),
@@ -123,6 +130,7 @@ export function normalizeFilters(raw: unknown): { filters: DataFilter[]; dropped
         filters.push({
           id,
           ...(datasetId ? { datasetId } : {}),
+          ...(widgetId ? { widgetId } : {}),
           column,
           min,
         });

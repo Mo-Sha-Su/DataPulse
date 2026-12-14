@@ -1,16 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, LogOut, Menu, Sparkles, X } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, CreditCard, LogOut, Menu, Sparkles, X } from 'lucide-react';
 import { BrandHomeLink } from '../BrandLogo';
 import { User } from '../../types/auth';
 import { cx } from '../../ui';
 import { useLanguage, LanguageToggle } from '../../i18n/LanguageContext';
 
-export type AppSection = 'dashboard_hub' | 'data_hub' | 'forecasts' | 'sample_graphs';
+export type AppSection = 'dashboard_hub' | 'data_hub' | 'sample_graphs' | 'admin';
 
 interface Props {
   active: AppSection;
   currentUser: User | null;
-  onNavigate: (page: 'home' | 'dashboard_hub' | 'data_hub' | 'forecasts' | 'sample_graphs') => void;
+  onNavigate: (page: any, dashboardId?: string) => void;
   onLogout: () => void;
   /** the page's primary action, shown next to the account menu */
   action?: React.ReactNode;
@@ -25,6 +25,12 @@ export const AppNavbar: React.FC<Props> = ({ active, currentUser, onNavigate, on
   const headerRef = useRef<HTMLElement>(null);
   const first = currentUser?.first_name || t('account');
   const full = currentUser ? `${currentUser.first_name} ${currentUser.last_name}`.trim() : t('account');
+  const planId = currentUser?.plan || 'basic';
+  const planName = planId === 'upgrade'
+    ? t('pricingPlanProName')
+    : planId === 'enterprise'
+    ? t('pricingPlanEntName')
+    : t('pricingPlanFreeName');
 
   const formatRoleLabel = (role?: string) => {
     switch ((role || '').toLowerCase()) {
@@ -39,8 +45,10 @@ export const AppNavbar: React.FC<Props> = ({ active, currentUser, onNavigate, on
   const LINKS: { id: AppSection; label: string; tourTarget: string }[] = [
     { id: 'dashboard_hub', label: t('dashboards'), tourTarget: 'nav-dashboards' },
     { id: 'data_hub', label: t('dataHub'), tourTarget: 'nav-data-hub' },
-    { id: 'forecasts', label: t('forecastStudio'), tourTarget: 'nav-forecasts' },
     { id: 'sample_graphs', label: t('visualGallery'), tourTarget: 'nav-gallery' },
+    ...(String(currentUser?.role || '').toLowerCase() === 'admin'
+      ? [{ id: 'admin' as const, label: t('adminArea'), tourTarget: 'nav-admin' }]
+      : []),
   ];
 
   useEffect(() => {
@@ -118,12 +126,33 @@ export const AppNavbar: React.FC<Props> = ({ active, currentUser, onNavigate, on
             </button>
 
             {menuOpen && (
-              <div role="menu" className="lab-pop absolute end-0 mt-2 w-60 max-w-[calc(100vw-1.5rem)] bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50 text-xs">
+              <div role="menu" className="lab-pop absolute end-0 mt-2 w-60 max-w-[calc(100vw-1.5rem)] bg-white rounded-2xl shadow-xl border border-slate-200 py-2 text-xs">
                 <div className="px-4 py-2.5 border-b border-slate-100">
                   <p className="font-bold text-slate-900 text-[13px] truncate">{full}</p>
                   <p className="text-[11px] text-slate-500 truncate" dir="ltr">{currentUser?.email}</p>
                   {currentUser?.role && <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-sky-600">{formatRoleLabel(currentUser.role)}</p>}
                 </div>
+                {currentUser && (
+                  <div className="px-3 py-2 border-b border-slate-100">
+                    <div className="flex items-center gap-2 rounded-lg bg-sky-50 border border-sky-100 px-2.5 py-2">
+                      <CreditCard className="w-4 h-4 text-sky-700 shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[10px] text-slate-500">{t('currentPlan')}</p>
+                        <p className="text-xs font-bold text-slate-900 truncate">{planName}</p>
+                      </div>
+                      <span className="text-[9px] uppercase tracking-wide text-slate-500 font-bold">{planId}</span>
+                    </div>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => { setMenuOpen(false); onNavigate('pricing'); }}
+                      className="w-full mt-1.5 px-2.5 py-1.5 text-start text-[11px] font-semibold text-sky-700 hover:bg-sky-50 rounded-md flex items-center justify-between cursor-pointer"
+                    >
+                      {t('viewPlans')}
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
                 <div className="sm:hidden px-3 py-2 border-b border-slate-100">
                   <LanguageToggle className="w-full justify-center" />
                 </div>

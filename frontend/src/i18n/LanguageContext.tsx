@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Language, TranslateFn, Translations, translations } from './translations';
+import { getCurrentUser } from '../services/authService';
 
 export { translations };
 export type { Language, TranslateFn, Translations };
@@ -54,7 +55,7 @@ function translatePluralWithLanguage(
 
 interface LanguageContextType {
   language: Language;
-  setLanguage: (lang: Language) => void;
+  setLanguage: (lang: Language, persist?: boolean) => void;
   t: (key: keyof Translations, params?: Record<string, string | number>) => string;
   tPlural: (keyPrefix: 'rows' | 'columns' | 'datasets' | 'steps' | 'selected', count: number) => string;
   formatNumber: (value: number, options?: Intl.NumberFormatOptions) => string;
@@ -105,29 +106,10 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   }, [language, dir, isRtl]);
 
-  // Fetch preference from Neon on mount if user is authenticated (never uses localStorage).
-  useEffect(() => {
-    let active = true;
-    import('../services/neonService')
-      .then(({ fetchUserSettingsFromNeon }) => {
-        fetchUserSettingsFromNeon()
-          .then((settings) => {
-            if (!active) return;
-            const lang = settings.preferences?.language;
-            if (lang === 'ar' || lang === 'en') {
-              setLanguageState(lang);
-            }
-          })
-          .catch(() => {});
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const setLanguage = (lang: Language) => {
+  const setLanguage = (lang: Language, persist = true) => {
     setLanguageState(lang);
+    if (!persist || !getCurrentUser()) return;
+
     // Persist preference server-side to PostgreSQL.
     import('../services/neonService')
       .then(({ saveUserSettingsToNeon }) => {

@@ -1,5 +1,6 @@
 import path from 'path';
 import fs from 'fs';
+import { createServer as createHttpServer } from 'http';
 import express from 'express';
 import { createServer as createViteServer } from 'vite';
 import { createApp } from './backend/src/app';
@@ -37,13 +38,14 @@ export async function startServer() {
   })();
 
   const app = createApp({ waitForReady: () => dbReady });
+  const server = createHttpServer(app);
 
   if (process.env.NODE_ENV !== 'production') {
     const frontendDir = path.resolve(process.cwd(), 'frontend');
     const vite = await createViteServer({
       configFile: path.join(frontendDir, 'vite.config.ts'),
       root: frontendDir,
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, hmr: { server } },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -69,7 +71,7 @@ export async function startServer() {
 
   app.use(errorHandler);
 
-  const server = app.listen(config.port, config.host, () => {
+  server.listen(config.port, config.host, () => {
     logger.info('Data Pulse server started', {
       url: `http://${config.host}:${config.port}`,
       env: config.nodeEnv,

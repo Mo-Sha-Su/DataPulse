@@ -63,7 +63,7 @@ export const NeonStatusBadge: React.FC<Props> = ({ compact = false }) => {
             className="fixed inset-0 z-40"
             onClick={() => setIsOpen(false)}
           />
-          <div className="absolute end-0 top-full mt-2 w-72 bg-white/95 backdrop-blur-md rounded-xl border border-slate-200 shadow-xl z-50 p-3.5 text-slate-800 text-xs animate-in fade-in zoom-in-95 duration-150">
+          <div data-dropdown="true" className="absolute end-0 top-full mt-2 w-72 bg-white/95 backdrop-blur-md rounded-xl border border-slate-200 shadow-xl p-3.5 text-slate-800 text-xs animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <Database className="w-4 h-4 text-emerald-600" />

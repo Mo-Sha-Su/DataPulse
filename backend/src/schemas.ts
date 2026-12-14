@@ -7,7 +7,7 @@ export const registerSchema = z.object({
   password: z.string().min(8, 'Password must be at least 8 characters').max(128),
   first_name: z.string().trim().max(100).optional(),
   last_name: z.string().trim().max(100).optional(),
-  role: z.string().trim().max(50).optional(),
+  role: z.enum(['analyst', 'developer', 'viewer']).optional().default('analyst'),
 });
 
 export const loginSchema = z.object({
@@ -24,6 +24,7 @@ export const datasetSchema = z.looseObject({
   cleanedData: z.array(z.any()).nullable().optional(),
   cleaningPipeline: z.array(z.any()).optional(),
   tags: z.array(z.string().max(100)).max(100).optional(),
+  sourceFileSizeBytes: z.number().int().nonnegative().optional(),
 });
 
 export const datasetUpdateSchema = datasetSchema.partial().extend({ name: datasetSchema.shape.name.optional() });
@@ -36,7 +37,14 @@ export const versionSchema = z.object({
 
 export const dashboardSchema = z.looseObject({
   id: idSchema,
-  name: z.string().max(255).optional(),
+  name: z.string().trim().min(1).max(255).optional(),
+  description: z.string().max(5000).optional(),
+  thumbnail: z.string().trim().max(32).optional(),
+  usedFor: z.string().trim().max(255).optional(),
+  globalFilters: z.array(z.any()).optional(),
+  canvas: z.any().optional(),
+  widgets: z.array(z.any()).optional(),
+  dataModel: z.any().optional(),
 });
 
 export const modelSchema = z.looseObject({
@@ -49,105 +57,28 @@ export const settingsSchema = z.object({
   theme: z.string().max(20).optional(),
 });
 
-export const forecastConfigurationSchema = z.object({
-  dateColumn: z.string().min(1, 'Date column is required').max(255),
-  targetColumn: z.string().min(1, 'Target column is required').max(255),
-  aggregation: z.enum(['sum', 'avg', 'count', 'min', 'max']).default('sum'),
-  frequency: z.enum(['auto', 'daily', 'weekly', 'monthly', 'quarterly', 'yearly']).default('auto'),
-  horizonDays: z.number().int().min(1).max(3650).optional().default(30),
-  horizonSteps: z.number().int().min(1).max(365).optional(),
-  model: z
-    .enum([
-      'auto',
-      'naive',
-      'seasonal_naive',
-      'moving_average',
-      'ets',
-      'holt_winters',
-      'arima',
-      'sarima',
-      'linear_regression',
-      'tsb',
-    ])
-    .default('auto'),
-  groupColumn: z.string().max(255).nullable().optional(),
-  groupValue: z.string().max(255).nullable().optional(),
-  confidenceLevel: z.enum(['80', '90', '95']).default('95'),
-  calendarEffects: z
-    .object({
-      enabled: z.boolean().default(false),
-      country: z.enum(['EG', 'SA', 'AE', 'US', 'GB']).optional().default('EG'),
-    })
-    .optional(),
+export const adminUsersQuerySchema = z.object({
+  page: z.coerce.number().int().positive().optional().default(1),
+  limit: z.coerce.number().int().positive().max(100).optional().default(25),
+  search: z.string().trim().max(254).optional().default(''),
+  role: z.enum(['admin', 'analyst', 'developer', 'viewer', 'all']).optional().default('all'),
+  status: z.enum(['active', 'suspended', 'all']).optional().default('all'),
+  sort: z.enum(['created_at', 'email', 'full_name', 'last_login_at', 'role', 'status']).optional().default('created_at'),
+  order: z.enum(['asc', 'desc']).optional().default('desc'),
 });
 
-export const forecastCreateSchema = z.object({
-  id: idSchema.optional(),
-  name: z.string().trim().min(1, 'Forecast name is required').max(255),
-  mode: z.enum(['general', 'business']).default('general'),
-  businessTemplate: z
-    .enum([
-      'sales',
-      'revenue',
-      'profit',
-      'expenses',
-      'inventory',
-      'demand',
-      'website_traffic',
-      'general_business',
-    ])
-    .nullable()
-    .optional(),
-  datasetId: idSchema,
-  configuration: forecastConfigurationSchema,
-  runImmediately: z.boolean().optional(),
+export const adminUserUpdateSchema = z.object({
+  role: z.enum(['admin', 'analyst', 'developer', 'viewer']).optional(),
+  status: z.enum(['active', 'suspended']).optional(),
+}).refine((v) => v.role !== undefined || v.status !== undefined, {
+  message: 'role or status is required',
 });
 
-export const forecastUpdateSchema = z.object({
-  name: z.string().trim().min(1).max(255).optional(),
-  mode: z.enum(['general', 'business']).optional(),
-  businessTemplate: z
-    .enum([
-      'sales',
-      'revenue',
-      'profit',
-      'expenses',
-      'inventory',
-      'demand',
-      'website_traffic',
-      'general_business',
-    ])
-    .nullable()
-    .optional(),
-  datasetId: idSchema.optional(),
-  configuration: forecastConfigurationSchema.partial().optional(),
-});
-
-export const forecastRunSchema = z.object({
-  configuration: forecastConfigurationSchema.partial().optional(),
-});
-
-export const forecastDetectSchema = z.object({
-  datasetId: idSchema,
-  dateColumn: z.string().min(1).max(255),
-  targetColumn: z.string().min(1).max(255),
-  aggregation: z.enum(['sum', 'avg', 'count', 'min', 'max']).default('sum'),
-  groupColumn: z.string().max(255).nullable().optional(),
-  groupValue: z.string().max(255).nullable().optional(),
-});
-
-export const forecastScenarioSchema = z.object({
-  id: idSchema.optional(),
-  name: z.string().trim().min(1, 'Scenario name is required').max(120),
-  assumptions: z.object({
-    growthRateDeltaPct: z.number().min(-95).max(500).optional().default(0),
-    volumeDeltaPct: z.number().min(-95).max(500).optional().default(0),
-    priceChangePct: z.number().min(-95).max(500).optional().default(0),
-    priceElasticity: z.number().min(-10).max(5).optional().default(0),
-    costDeltaPct: z.number().min(-95).max(500).optional().default(0),
-    salesDeltaPct: z.number().min(-95).max(500).optional().default(0),
-    demandDeltaPct: z.number().min(-95).max(500).optional().default(0),
-    expenseDeltaPct: z.number().min(-95).max(500).optional().default(0),
-  }),
+export const adminAuditQuerySchema = z.object({
+  page: z.coerce.number().int().positive().optional().default(1),
+  limit: z.coerce.number().int().positive().max(100).optional().default(25),
+  action: z.string().trim().max(100).optional(),
+  actor_email: z.string().trim().max(254).optional(),
+  target_email: z.string().trim().max(254).optional(),
 });
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as dataProcessor from './dataProcessor';
-import { applyFilters } from './dataProcessor';
+import { applyFilters, filtersForWidget } from './dataProcessor';
 import { normalizeFilters, normalizeDashboardFilters } from './filterMigration';
 import { queryWidgetData } from './semanticQueryEngine';
 import { baseConfig, datasets, model, salesDs } from '../test/modelFixtures';
@@ -74,6 +74,16 @@ describe('applyFilters', () => {
     ]);
     expect(combined.map((r) => r.Country)).toEqual(['DE']);
   });
+
+  it('applies global filters to every widget and scoped filters only to their selected widget', () => {
+    const filters: DataFilter[] = [
+      { id: 'global', column: 'Country', values: ['US'] },
+      { id: 'chart-only', column: 'Amount', min: 100, widgetId: 'chart-1' },
+    ];
+
+    expect(filtersForWidget(filters, 'chart-1').map((filter) => filter.id)).toEqual(['global', 'chart-only']);
+    expect(filtersForWidget(filters, 'chart-2').map((filter) => filter.id)).toEqual(['global']);
+  });
 });
 
 describe('normalizeFilters & legacy migration', () => {
@@ -109,7 +119,7 @@ describe('normalizeFilters & legacy migration', () => {
   it('passes the new DataFilter shape through unchanged', () => {
     const modern: DataFilter[] = [
       { id: 'm1', datasetId: 'ds_1', column: 'Region', values: ['NA', 'EU'] },
-      { id: 'm2', column: 'Revenue', min: 100, max: 500 },
+      { id: 'm2', column: 'Revenue', min: 100, max: 500, widgetId: 'chart-1' },
     ];
     const { filters, dropped } = normalizeFilters(modern);
     expect(dropped).toBe(0);

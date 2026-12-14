@@ -24,7 +24,6 @@ import {
   Plus,
   ExternalLink,
   BarChart3,
-  TrendingUp,
   Lightbulb,
   Images,
   ShieldCheck,
@@ -36,7 +35,6 @@ export type TourStepId =
   | 'data-lab'
   | 'data-model'
   | 'dashboard-builder'
-  | 'forecast-studio'
   | 'reports'
   | 'getting-started';
 
@@ -51,7 +49,6 @@ export const TOUR_STEPS_META: TourStepMeta[] = [
   { id: 'data-lab', liveTargets: ['apply-close', 'nav-data-hub'] },
   { id: 'data-model', liveTargets: ['data-model-toggle'] },
   { id: 'dashboard-builder', liveTargets: ['filters-btn', 'chart-panel', 'config-panel', 'dashboard-canvas', 'nav-dashboards'] },
-  { id: 'forecast-studio', liveTargets: ['nav-forecasts'] },
   { id: 'reports', liveTargets: ['export-pdf', 'new-project', 'nav-dashboards'] },
   { id: 'getting-started', liveTargets: ['language-toggle', 'account-menu'] },
 ];
@@ -116,7 +113,7 @@ export interface OnboardingTourModalProps {
   activePage?: string;
   activeWorkspaceView?: 'canvas' | 'data_model';
   hasDatasets?: boolean;
-  onNavigateSection?: (section: 'data_hub' | 'dashboard_hub' | 'forecasts' | 'sample_graphs' | 'signup') => void;
+  onNavigateSection?: (section: 'data_hub' | 'dashboard_hub' | 'sample_graphs' | 'signup') => void;
   onOpenDataLab?: () => void;
   onSwitchToDataModel?: () => void;
 }
@@ -362,7 +359,6 @@ export const OnboardingTourModal: React.FC<OnboardingTourModalProps> = ({
               { icon: Database, title: t('tourS1FlowHub'), sub: t('tourS1FlowHubSub'), color: 'text-emerald-400', border: 'border-emerald-500/25' },
               { icon: Sliders, title: t('tourS1FlowLab'), sub: t('tourS1FlowLabSub'), color: 'text-amber-300', border: 'border-amber-400/25' },
               { icon: LayoutGrid, title: t('tourS1FlowDash'), sub: t('tourS1FlowDashSub'), color: 'text-sky-400', border: 'border-sky-500/30' },
-              { icon: TrendingUp, title: t('tourS1FlowForecast'), sub: t('tourS1FlowForecastSub'), color: 'text-sky-300', border: 'border-sky-400/30' },
             ].map((stage, idx) => {
               const Icon = stage.icon;
               return (
@@ -656,69 +652,6 @@ export const OnboardingTourModal: React.FC<OnboardingTourModalProps> = ({
       ),
     },
 
-    // 6. Predict Future Trends (Forecast Studio)
-    {
-      id: 'forecast-studio' as TourStepId,
-      icon: <TrendingUp className="w-4 h-4 text-sky-400" />,
-      title: t('tourFcTitle'),
-      desc: t('tourFcDesc'),
-      tip: t('tourFcTip'),
-      points: [t('tourFcPt1'), t('tourFcPt2'), t('tourFcPt3')],
-      sectionAction:
-        isAuthenticated && activePage !== 'forecasts' && onNavigateSection
-          ? {
-              label: t('tourGoToForecasts'),
-              onClick: () => void handleFinishOrSkip(() => onNavigateSection('forecasts')),
-            }
-          : null,
-      visual: (
-        <div className="w-full rounded-xl bg-[#08122e] border border-sky-500/30 p-3 space-y-2.5 text-[10px]">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded bg-sky-500/15 border border-sky-400/35 text-sky-200 font-bold">
-                {t('tourFcTemplateLabel')}: {t('tourFcPresetSales')}
-              </span>
-              <span className="text-slate-300 font-semibold">{t('tourFcHorizonLabel')}</span>
-            </div>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 font-bold">
-              <LayoutGrid className="w-3 h-3" />
-              <span>{t('tourFcPinBtn')}</span>
-            </span>
-          </div>
-
-          {/* Forecast trend preview SVG */}
-          <div className="rounded-lg bg-[#0d1a3d] border border-white/10 p-2.5 space-y-2">
-            <svg viewBox="0 0 320 68" className="w-full h-14 overflow-visible" aria-hidden="true">
-              {/* Forecast confidence range */}
-              <path
-                d="M 160 38 L 210 26 L 260 18 L 315 8 L 315 36 L 260 40 L 210 42 L 160 38 Z"
-                fill="rgba(14, 165, 233, 0.2)"
-              />
-              {/* Historical line */}
-              <path
-                d="M 8 54 L 48 48 L 86 52 L 122 40 L 160 38"
-                fill="none"
-                stroke="#e2e8f0"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-              />
-              {/* Projected dashed line */}
-              <path
-                d="M 160 38 L 210 34 L 260 28 L 315 21"
-                fill="none"
-                stroke="#38bdf8"
-                strokeWidth="2.5"
-                strokeDasharray="5 4"
-                strokeLinecap="round"
-              />
-              <circle cx="160" cy="38" r="3.5" fill="#38bdf8" />
-            </svg>
-            <p className="text-[11px] text-slate-200 leading-snug">{t('tourFcSummarySample')}</p>
-          </div>
-        </div>
-      ),
-    },
-
     // 7. Polished Multi-Page PDF Reports
     {
       id: 'reports' as TourStepId,
@@ -797,7 +730,6 @@ export const OnboardingTourModal: React.FC<OnboardingTourModalProps> = ({
             {[
               { icon: LayoutGrid, title: t('tourS8TabDash'), desc: t('tourS8TabDashDesc'), color: 'text-sky-400' },
               { icon: Database, title: t('tourS8TabData'), desc: t('tourS8TabDataDesc'), color: 'text-emerald-400' },
-              { icon: TrendingUp, title: t('tourS8TabFc'), desc: t('tourS8TabFcDesc'), color: 'text-sky-300' },
               { icon: Images, title: t('tourS8TabGallery'), desc: t('tourS8TabGalleryDesc'), color: 'text-amber-300' },
             ].map((item) => {
               const Icon = item.icon;
@@ -849,14 +781,6 @@ export const OnboardingTourModal: React.FC<OnboardingTourModalProps> = ({
               >
                 <UploadCloud className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">{t('tourUploadFirstDataset')}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleFinishOrSkip(() => onNavigateSection?.('forecasts'))}
-                className="px-2.5 py-2 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-200 font-bold text-[11px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <TrendingUp className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">{t('tourGoToForecasts')}</span>
               </button>
               <button
                 type="button"

@@ -8,7 +8,6 @@ import {
   UploadCloud,
   Database,
   BarChart3,
-  TrendingUp,
   PieChart,
   Box,
   Plus,
@@ -23,6 +22,8 @@ import {
   Sparkles,
   Network,
   X,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 
 interface Props {
@@ -35,6 +36,11 @@ interface Props {
   onOpenSelectDatasets?: () => void;
   onOpenDataModel?: () => void;
   onCloseDrawer?: () => void;
+  isCollapsed?: boolean;
+  onToggleCollapse?: () => void;
+  is3dEnabled?: boolean;
+  plan?: string;
+  existingDatasetCount?: number;
 }
 
 export const LeftSidebar: React.FC<Props> = ({
@@ -47,6 +53,11 @@ export const LeftSidebar: React.FC<Props> = ({
   onOpenSelectDatasets,
   onOpenDataModel,
   onCloseDrawer,
+  isCollapsed = false,
+  onToggleCollapse,
+  is3dEnabled = true,
+  plan = 'basic',
+  existingDatasetCount = datasets.length,
 }) => {
   const { t, tPlural } = useLanguage();
   const [activeTab, setActiveTab] = useState<'data' | 'widgets'>('widgets');
@@ -59,7 +70,8 @@ export const LeftSidebar: React.FC<Props> = ({
   const getCategoryLabel = (cat: WidgetCategory) =>
     cat === 'charts' ? t('leftCatCharts') : cat === 'analytics' ? t('leftCatAnalytics') : t('leftCat3d');
 
-  const filteredWidgets = WIDGET_DEFINITIONS.filter((w) => {
+  const availableWidgets = WIDGET_DEFINITIONS.filter((widget) => is3dEnabled || widget.category !== '3d');
+  const filteredWidgets = availableWidgets.filter((w) => {
     const matchesCat = selectedWidgetCategory === 'all' || w.category === selectedWidgetCategory;
     const q = searchQuery.toLowerCase();
     const locName = getWidgetName(w.type, w.name).toLowerCase();
@@ -73,7 +85,22 @@ export const LeftSidebar: React.FC<Props> = ({
   });
 
   return (
-    <aside data-tour-target="chart-panel" className="w-full lg:w-[280px] h-full bg-white border-e border-slate-200 flex flex-col z-20 shrink-0 text-slate-800 select-none shadow-sm min-w-0">
+    <aside data-tour-target="chart-panel" className={`${isCollapsed ? 'w-12' : 'w-full lg:w-[280px]'} h-full bg-white border-e border-slate-200 flex flex-col z-20 shrink-0 text-slate-800 select-none shadow-sm min-w-0`}>
+      {isCollapsed ? (
+        <div className="flex h-full flex-col items-center py-3">
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            aria-label={t('visualizations')}
+            title={t('visualizations')}
+            className="h-9 w-9 grid place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-sky-700 cursor-pointer"
+          >
+            <ChevronRight className="w-4 h-4 rtl:rotate-180" />
+          </button>
+          <BarChart3 className="w-4 h-4 mt-4 text-sky-600" />
+        </div>
+      ) : (
+        <>
       {/* Platform Branding Header */}
       <div className="h-14 px-4 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50/90 shrink-0">
         <BrandHomeLink
@@ -92,6 +119,17 @@ export const LeftSidebar: React.FC<Props> = ({
             <X className="w-4 h-4" />
           </button>
         )}
+        {onToggleCollapse && (
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            aria-label={t('visualizations')}
+            title={t('visualizations')}
+            className="hidden lg:grid p-1.5 text-slate-400 hover:text-sky-700 rounded-lg hover:bg-slate-200/60 cursor-pointer"
+          >
+            <ChevronLeft className="w-4 h-4 rtl:rotate-180" />
+          </button>
+        )}
       </div>
 
       {/* Primary Sidebar Mode Tabs */}
@@ -105,7 +143,7 @@ export const LeftSidebar: React.FC<Props> = ({
           }`}
         >
           <BarChart3 className="w-3.5 h-3.5" />
-          <span>{t('visualizations')} ({WIDGET_DEFINITIONS.length})</span>
+          <span>{t('visualizations')} ({availableWidgets.length})</span>
         </button>
         <button
           onClick={() => setActiveTab('data')}
@@ -171,7 +209,7 @@ export const LeftSidebar: React.FC<Props> = ({
             >
               {t('analyticsCategory')} ({WIDGET_DEFINITIONS.filter((w) => w.category === 'analytics').length})
             </button>
-            <button
+            {is3dEnabled && <button
               type="button"
               onClick={() => setSelectedWidgetCategory('3d')}
               className={`px-2.5 py-1 rounded-lg whitespace-nowrap font-semibold transition-colors cursor-pointer ${
@@ -180,8 +218,8 @@ export const LeftSidebar: React.FC<Props> = ({
                   : 'bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
               }`}
             >
-              {t('threeDCategory')} ({WIDGET_DEFINITIONS.filter((w) => w.category === '3d').length})
-            </button>
+              {t('threeDCategory')} ({availableWidgets.filter((w) => w.category === '3d').length})
+            </button>}
           </div>
 
           {/* Widget List */}
@@ -249,24 +287,6 @@ export const LeftSidebar: React.FC<Props> = ({
             >
               <Sparkles className="w-4 h-4 text-sky-600" />
               <span>{t('exploreData')}</span>
-            </button>
-          )}
-
-          {/* Quick Forecast Studio Launcher Button */}
-          {datasets.length > 0 && (
-            <button
-              type="button"
-              onClick={() =>
-                window.dispatchEvent(
-                  new CustomEvent('datapulse:open-forecast', {
-                    detail: { datasetId: datasets[0]?.id },
-                  }),
-                )
-              }
-              className="w-full py-2 px-3 bg-slate-900 hover:bg-slate-800 rounded-xl text-white font-semibold text-xs flex items-center justify-center gap-2 transition-all shadow-2xs cursor-pointer"
-            >
-              <TrendingUp className="w-4 h-4 text-sky-400" />
-              <span>{t('fcWidgetCreateInStudio')}</span>
             </button>
           )}
 
@@ -376,9 +396,13 @@ export const LeftSidebar: React.FC<Props> = ({
         </div>
       )}
 
+        </>
+      )}
       <DatasetImportModal
         isOpen={isImportModalOpen}
         onClose={() => setIsImportModalOpen(false)}
+        plan={plan}
+        existingDatasetCount={existingDatasetCount}
         onDatasetImported={(saved) => {
           onAddDataset(saved);
         }}

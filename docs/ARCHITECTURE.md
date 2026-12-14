@@ -54,7 +54,18 @@
 
 ---
 
-## 3. Backend Layering & Request Lifecycle
+## 3. Administration
+
+The `/api/admin/*` surface requires both a valid signed session and the normalized `admin` role. It is additionally rate-limited, uses Zod query/body validation, and delegates all SQL to `backend/src/repositories/admin.ts`.
+
+- Overview statistics aggregate users, datasets, dashboards, forecasts, and approximate PostgreSQL table storage.
+- User management supports search/filter/pagination, role/status changes, temporary-password reset, typed-email deletion confirmation, and cross-tenant-safe usage counts.
+- Forecast monitoring exposes all workspaces and supports marking a run failed or clearing its execution lock.
+- Audit entries and system health are read-only except for mutation actions, which write to `admin_audit_log`.
+- Suspended and self/last-admin safeguards are enforced in both middleware and repository mutation logic.
+- The React `/admin` area follows the same session-only state model and is hidden from non-admin navigation; backend authorization remains mandatory.
+
+## 4. Backend Layering & Request Lifecycle
 
 1. **Middleware Stack (`backend/src/app.ts`)**:
    - Request tracing (`requestContext`), Helmet security/CSP headers, compression, CORS (when `ALLOWED_ORIGINS` is configured), `Cache-Control: no-store` (`noStore`), and CSRF cross-site mutation blocking (`crossSiteGuard`).
@@ -71,7 +82,7 @@
 
 ---
 
-## 4. Node-to-Python Forecasting Bridge
+## 5. Node-to-Python Forecasting Bridge
 
 Because statistical time-series libraries (`statsmodels`, `scikit-learn`, `pandas`, `numpy`) run natively in Python while the web API runs in Node.js:
 

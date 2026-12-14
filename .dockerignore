@@ -4,5 +4,8 @@ node_modules
 .git
 **/.env*
 !**/.env.example
+**/.venv
+**/__pycache__
+*.py[cod]
 *.log
 coverage

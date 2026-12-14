@@ -5,7 +5,7 @@ import datasetsRouter from './datasets';
 import dashboardsRouter from './dashboards';
 import modelsRouter from './models';
 import settingsRouter from './settings';
-import forecastsRouter from './forecasts';
+import adminRouter from './admin';
 import { notFoundHandler } from '../middleware/errors';
 
 const apiRouter = Router();
@@ -33,7 +33,7 @@ apiRouter.use('/datasets', datasetsRouter);
 apiRouter.use('/dashboards', dashboardsRouter);
 apiRouter.use('/models', modelsRouter);
 apiRouter.use('/settings', settingsRouter);
-apiRouter.use('/forecasts', forecastsRouter);
+apiRouter.use('/admin', adminRouter);
 apiRouter.use(notFoundHandler);
 
 export default apiRouter;

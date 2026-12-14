@@ -43,6 +43,8 @@ import {
   Edit2,
   HelpCircle,
   FileSpreadsheet,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 
 interface Props {
@@ -113,6 +115,7 @@ export const DataModelWorkspace: React.FC<Props> = ({
 
   // Canvas Viewport Controls (Pan & Zoom)
   const [zoom, setZoom] = useState<number>(0.9);
+  const [isToolsCollapsed, setIsToolsCollapsed] = useState(false);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 40, y: 30 });
   const [isPanning, setIsPanning] = useState(false);
   const panStartRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -313,31 +316,101 @@ export const DataModelWorkspace: React.FC<Props> = ({
   }, [model.factTables, model.dimensionTables]);
 
   return (
-    <div className="w-full h-full bg-slate-900 text-slate-100 flex flex-col overflow-hidden select-none font-sans relative">
-      {/* Top Ribbon & Control Header */}
-      <header className="min-h-14 bg-slate-800 border-b border-slate-700 px-2.5 sm:px-4 py-2 flex items-center justify-between gap-2 shrink-0 shadow-md z-30 min-w-0">
-        {/* Left Actions: Back to Canvas & Breadcrumb */}
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+    <div className="w-full h-full bg-slate-900 text-slate-100 flex flex-col lg:flex-row overflow-hidden select-none font-sans relative">
+      {/* Compact header for mobile and tablet */}
+      <header className="lg:hidden min-h-14 bg-slate-800 border-b border-slate-700 px-3 py-2 flex items-center justify-between gap-3 shrink-0 shadow-md z-30 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
             onClick={onBackToCanvas}
-            className="h-8 px-2.5 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded-lg text-xs font-semibold text-slate-200 flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+            className="h-8 w-8 grid place-items-center bg-slate-700 hover:bg-slate-600 rounded-lg text-slate-200 cursor-pointer shrink-0"
+            title={t('backToCanvas')}
+            aria-label={t('backToCanvas')}
+          >
+            <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" />
+          </button>
+          <div className="w-7 h-7 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0">
+            <Network className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <span className="text-xs font-bold text-white block truncate" dir="auto">{model.name}</span>
+            <span className="text-[10px] text-slate-400 block truncate">
+              {t('dmStatsSummary', { facts: model.factTables.length, dims: model.dimensionTables.length, rels: model.relationships.length, datasets: datasets.length })}
+            </span>
+          </div>
+        </div>
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => setIsValidationDrawerOpen(true)}
+            className="h-8 px-2 rounded-lg border border-amber-500/40 bg-amber-500/15 text-amber-300 text-xs font-mono font-bold cursor-pointer"
+            title={t('dmValidationTitle')}
+            aria-label={t('dmValidationTitle')}
+          >
+            {validationResult.score}/100
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsVersionsModalOpen(true)}
+            className="h-8 w-8 grid place-items-center bg-slate-700 hover:bg-slate-600 border border-slate-600 rounded-lg text-slate-300 cursor-pointer"
+            title={t('dmVersionsTitle')}
+            aria-label={t('dmVersionsTitle')}
+          >
+            <History className="w-3.5 h-3.5" />
+          </button>
+          <div className="flex items-center bg-slate-700/80 rounded-lg p-0.5 border border-slate-600">
+            <button type="button" onClick={() => setZoom((z) => Math.max(0.4, Number((z - 0.1).toFixed(1))))} className="p-1 text-slate-300 cursor-pointer" title={t('dmZoomOut')} aria-label={t('dmZoomOut')}>
+              <ZoomOut className="w-3.5 h-3.5" />
+            </button>
+            <button type="button" onClick={() => setZoom((z) => Math.min(1.6, Number((z + 0.1).toFixed(1))))} className="p-1 text-slate-300 cursor-pointer" title={t('dmZoomIn')} aria-label={t('dmZoomIn')}>
+              <ZoomIn className="w-3.5 h-3.5" />
+            </button>
+            <button type="button" onClick={() => { setZoom(0.9); setPan({ x: 40, y: 30 }); }} className="p-1 text-slate-300 border-s border-slate-600 cursor-pointer" title={t('dmResetView')} aria-label={t('dmResetView')}>
+              <Maximize2 className="w-3 h-3" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Desktop modeling tools side panel */}
+      <aside className={`hidden lg:flex ${isToolsCollapsed ? 'w-12' : 'w-72 xl:w-80'} h-full shrink-0 flex-col gap-4 overflow-y-auto border-e border-slate-700 bg-slate-800 ${isToolsCollapsed ? 'px-1.5 py-3' : 'px-4 py-4'} shadow-xl z-30`}>
+        {isToolsCollapsed ? (
+          <div className="flex flex-col items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setIsToolsCollapsed(false)}
+              aria-label={t('autoDetectSchema')}
+              title={t('autoDetectSchema')}
+              className="h-9 w-9 grid place-items-center rounded-lg text-slate-300 hover:bg-slate-700 hover:text-white cursor-pointer"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+            <Network className="w-4 h-4 text-indigo-400" />
+          </div>
+        ) : (
+          <>
+        {/* Left Actions: Back to Canvas & Breadcrumb */}
+        <div className="relative flex flex-col items-stretch gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={onBackToCanvas}
+            className="h-9 px-3 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded-lg text-xs font-semibold text-slate-200 flex items-center gap-2 transition-colors cursor-pointer"
             title={t('backToCanvas')}
             aria-label={t('backToCanvas')}
           >
             <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180 shrink-0" />
-            <span className="hidden sm:inline">{t('backToCanvas')}</span>
+            <span>{t('backToCanvas')}</span>
           </button>
 
-          <div className="h-4 w-px bg-slate-700 shrink-0" />
+          <div className="h-px bg-slate-700" />
 
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="w-6 h-6 rounded-md bg-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold shrink-0">
-              <Network className="w-3.5 h-3.5" />
+          <div className="flex items-start gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold shrink-0">
+              <Network className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <span className="text-xs font-bold text-white block truncate max-w-[110px] sm:max-w-[200px]" dir="auto">{model.name}</span>
-              <span className="text-[10px] text-slate-400 font-mono block truncate">
+              <span className="text-sm font-bold text-white block truncate" dir="auto">{model.name}</span>
+              <span className="text-[10px] leading-relaxed text-slate-400 block">
                 {t('dmStatsSummary', {
                   facts: model.factTables.length,
                   dims: model.dimensionTables.length,
@@ -347,10 +420,19 @@ export const DataModelWorkspace: React.FC<Props> = ({
               </span>
             </div>
           </div>
+          <button
+            type="button"
+            onClick={() => setIsToolsCollapsed(true)}
+            aria-label={t('dataModel')}
+            title={t('dataModel')}
+            className="absolute top-0 end-0 h-7 w-7 place-items-center rounded-md text-slate-400 hover:bg-slate-700 hover:text-white cursor-pointer grid"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
         </div>
 
         {/* Center Actions: Star Schema Modeling Tools */}
-        <div className="hidden lg:flex items-center gap-1.5">
+        <div className="flex flex-col items-stretch gap-2">
           {/* Sync All Datasets */}
           <button
             type="button"
@@ -376,7 +458,7 @@ export const DataModelWorkspace: React.FC<Props> = ({
             <span>{t('autoDetectSchema')}</span>
           </button>
 
-          <div className="h-4 w-px bg-slate-700 mx-1" />
+          <div className="h-px bg-slate-700 my-1" />
 
           {/* Add Fact Table */}
           <button
@@ -438,7 +520,7 @@ export const DataModelWorkspace: React.FC<Props> = ({
         </div>
 
         {/* Right Tools: Validation Score, Versions, Zoom & Search */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="mt-auto flex flex-col items-stretch gap-2 border-t border-slate-700 pt-4">
           {/* Model Quality Score Badge */}
           <button
             type="button"
@@ -472,7 +554,7 @@ export const DataModelWorkspace: React.FC<Props> = ({
           </button>
 
           {/* Search Tables Input */}
-          <div className="relative hidden md:block">
+          <div className="relative">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute start-2.5 top-2.5 pointer-events-none" />
             <input
               type="text"
@@ -480,12 +562,12 @@ export const DataModelWorkspace: React.FC<Props> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('searchFieldsPlaceholder')}
-              className="w-36 lg:w-44 h-8 ps-8 pe-2.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-sky-500"
+              className="w-full h-9 ps-8 pe-2.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-sky-500"
             />
           </div>
 
           {/* Zoom Controls */}
-          <div className="flex items-center bg-slate-700/80 rounded-lg p-0.5 border border-slate-600 shrink-0">
+          <div className="flex items-center justify-between bg-slate-700/80 rounded-lg p-1 border border-slate-600 shrink-0">
             <button
               type="button"
               onClick={() => setZoom((z) => Math.max(0.4, Number((z - 0.1).toFixed(1))))}
@@ -495,7 +577,7 @@ export const DataModelWorkspace: React.FC<Props> = ({
             >
               <ZoomOut className="w-3.5 h-3.5" />
             </button>
-            <span dir="ltr" className="text-[10px] font-mono px-1.5 text-slate-300 min-w-[34px] text-center hidden sm:inline tabular-nums">
+              <span dir="ltr" className="text-[10px] font-mono px-1.5 text-slate-300 min-w-[34px] text-center tabular-nums">
               {Math.round(zoom * 100)}%
             </span>
             <button
@@ -521,7 +603,9 @@ export const DataModelWorkspace: React.FC<Props> = ({
             </button>
           </div>
         </div>
-      </header>
+          </>
+        )}
+      </aside>
 
       {/* Mobile / Tablet Modeling Tools Strip (<lg) */}
       <div className="lg:hidden flex items-center gap-1.5 overflow-x-auto no-scrollbar px-3 py-2 bg-slate-800/95 border-b border-slate-700 shrink-0 [&>*]:shrink-0 z-20">

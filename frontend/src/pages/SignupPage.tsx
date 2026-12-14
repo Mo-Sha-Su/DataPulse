@@ -250,7 +250,6 @@ export const SignupPage: React.FC<Props> = ({ onLoginSuccess, onNavigate }) => {
                 <option value="analyst">{t('roleAnalyst')}</option>
                 <option value="developer">{t('roleDeveloper')}</option>
                 <option value="viewer">{t('roleViewer')}</option>
-                <option value="admin">{t('roleAdmin')}</option>
               </select>
             </div>
 

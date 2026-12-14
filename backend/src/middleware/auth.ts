@@ -1,6 +1,6 @@
 import { NextFunction, Response } from 'express';
 import { AuthenticatedRequest } from '../types';
-import { unauthorized } from '../lib/errors';
+import { forbidden, unauthorized } from '../lib/errors';
 import { verifyToken } from '../lib/tokens';
 import { readCookie, SESSION_COOKIE } from '../lib/session';
 import { findById } from '../repositories/users';
@@ -21,10 +21,20 @@ export async function requireAuth(req: AuthenticatedRequest, _res: Response, nex
     if (!userId) throw unauthorized();
     const user = await findById(userId);
     if (!user) throw unauthorized('Account no longer exists');
+    if (user.status === 'suspended') throw forbidden('Account suspended');
     req.user = user;
     req.workspaceId = await getOrCreateWorkspaceId(user.id);
     next();
   } catch (err) {
     next(err);
   }
+}
+
+export function requireRole(role: 'admin') {
+  return (req: AuthenticatedRequest, _res: Response, next: NextFunction) => {
+    if (String(req.user?.role || '').toLowerCase() !== role) {
+      return next(forbidden('Admin access required'));
+    }
+    next();
+  };
 }

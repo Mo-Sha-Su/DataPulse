@@ -80,11 +80,25 @@ Required variables in `backend/.env`:
 - `DATABASE_URL`: PostgreSQL / Neon connection string (`postgresql://...`). Pooled (`-pooler`) and direct connections are both supported.
 - `JWT_SECRET`: HMAC signing key (`openssl rand -hex 48`, minimum 32 characters; mandatory in production).
 
+Optional request limits:
+- `MAX_BODY_MB`: JSON body limit for non-dataset API routes (default `25`).
+- `MAX_DATASET_BODY_MB`: JSON body limit for dataset imports (default `125`, allowing up to 100 MB source files plus JSON overhead).
+
 Optional forecasting engine limits (defaults work out of the box):
 - `FORECAST_PYTHON_BIN`: Custom path to the Python interpreter (auto-detects `backend/forecasting_engine/.venv/bin/python3`).
 - `FORECAST_MAX_OBSERVATIONS`: Max aggregated time points (default `10000`).
 - `FORECAST_MAX_CONCURRENT`: Max simultaneous Python worker processes (default `3`).
 - `FORECAST_TIMEOUT_MS`: Subprocess timeout in milliseconds (default `45000`).
+
+### Bootstrapping an Administrator
+
+Promote an existing account from the backend environment:
+
+```bash
+npm --prefix backend run make-admin -- user@example.com
+```
+
+The script never generates passwords or stores credentials; it only updates an existing user's role to `admin`.
 
 ### 3. Set Up Python Virtual Environment (Forecast Studio)
 
@@ -158,5 +172,15 @@ TEST_DATABASE_URL="$DATABASE_URL" NODE_ENV=test npm --prefix backend test -- --t
 
 ```bash
 docker build -t data-pulse .
-docker run -p 8080:8080 -e DATABASE_URL=... -e JWT_SECRET=... data-pulse
+docker run -p 8080:3000 -e DATABASE_URL=... -e JWT_SECRET=... data-pulse
+```
+
+The multi-stage image builds the frontend and backend, serves the SPA from the backend, and includes Node.js 20 plus a Python 3.11 virtual environment with the forecasting engine requirements. The container needs a reachable PostgreSQL database and a `JWT_SECRET` of at least 32 characters.
+
+Verify the container's liveness endpoint and forecasting-engine import after starting it:
+
+```bash
+curl --fail http://localhost:8080/api/health
+docker exec -w /app/backend <container-name> /app/backend/forecasting_engine/.venv/bin/python \
+  -c "from forecasting_engine.cli import handle_request; assert callable(handle_request)"
 ```

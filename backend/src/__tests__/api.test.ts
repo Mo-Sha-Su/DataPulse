@@ -51,6 +51,17 @@ describe('infrastructure', () => {
 });
 
 describe('authentication', () => {
+  it('returns the customer plan from the authenticated session', async () => {
+    const user = await signup('plan');
+    const initial = await request(app).get('/api/auth/me').set(user.auth);
+    expect(initial.status).toBe(200);
+    expect(initial.body.user.plan).toBe('basic');
+
+    await pool.query(`UPDATE users SET plan = 'upgrade' WHERE id = $1::uuid`, [user.id]);
+    const updated = await request(app).get('/api/auth/me').set(user.auth);
+    expect(updated.body.user.plan).toBe('upgrade');
+  });
+
   it('registers, rejects duplicates, weak passwords and bad emails', async () => {
     const u = await signup('dup');
     const dup = await request(app).post('/api/auth/register').send({ email: u.email.toUpperCase(), password: 'another-pass-1' });
@@ -89,7 +100,9 @@ describe('authentication', () => {
     expect(me.status).toBe(200);
     expect(me.body.user.email).toBe(u.email);
     expect((await request(app).get('/api/datasets').set('Cookie', cookie)).status).toBe(200);
-    expect((await request(app).get('/api/auth/me')).status).toBe(401);
+    const anonymous = await request(app).get('/api/auth/me');
+    expect(anonymous.status).toBe(200);
+    expect(anonymous.body).toEqual({ success: true, user: null });
     expect((await request(app).get('/api/auth/me').set('Cookie', 'dp_session=garbage')).status).toBe(401);
 
     const out = await request(app).post('/api/auth/logout').set('Cookie', cookie);
@@ -116,9 +129,10 @@ describe('authentication', () => {
 
   it('protected routes need a valid signed token (no guest fallback, no forged tokens)', async () => {
     const victim = await signup('victim');
-    for (const path of ['/api/datasets', '/api/dashboards', '/api/models', '/api/settings', '/api/auth/me']) {
+    for (const path of ['/api/datasets', '/api/dashboards', '/api/models', '/api/settings']) {
       expect((await request(app).get(path)).status).toBe(401);
     }
+    expect((await request(app).get('/api/auth/me')).body.user).toBeNull();
     const forged = [
       `token_${victim.id}`,
       `token_${victim.id}_deadbeef`,
@@ -138,6 +152,57 @@ describe('authentication', () => {
     const u = await signup('deleted');
     await pool.query('DELETE FROM users WHERE id = $1::uuid', [u.id]);
     expect((await request(app).get('/api/datasets').set(u.auth)).status).toBe(401);
+  });
+});
+
+describe('admin', () => {
+  it('does not allow registration to create admins', async () => {
+    const res = await request(app).post('/api/auth/register').send({
+      email: `role-${uniq()}@example.com`,
+      password: 'correct-horse-9',
+      role: 'admin',
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it('requires authentication and admin role', async () => {
+    expect((await request(app).get('/api/admin/stats')).status).toBe(401);
+    const analyst = await signup('not-admin');
+    const denied = await request(app).get('/api/admin/stats').set(analyst.auth);
+    expect(denied.status).toBe(403);
+    expect(denied.body.code).toBe('forbidden');
+  });
+
+  it('suspended users cannot log in or use existing tokens', async () => {
+    const user = await signup('suspended');
+    await pool.query(`UPDATE users SET status='suspended', suspended_at=now() WHERE id=$1::uuid`, [user.id]);
+    expect((await request(app).post('/api/auth/login').send({ email: user.email, password: 'correct-horse-9' })).status).toBe(403);
+    expect((await request(app).get('/api/auth/me').set(user.auth)).status).toBe(403);
+  });
+
+  it('protects the last active admin and the acting admin', async () => {
+    const admin = await signup('only-admin');
+    await pool.query(`UPDATE users SET role='admin', status='active' WHERE id=$1::uuid`, [admin.id]);
+    expect((await request(app).patch(`/api/admin/users/${admin.id}`).set(admin.auth).send({ role: 'viewer' })).status).toBe(403);
+    expect((await request(app).patch(`/api/admin/users/${admin.id}`).set(admin.auth).send({ status: 'suspended' })).status).toBe(403);
+    expect((await request(app).delete(`/api/admin/users/${admin.id}`).set(admin.auth)).status).toBe(403);
+  });
+
+  it('writes audit entries and deletes tenant data explicitly', async () => {
+    const admin = await signup('admin-delete');
+    await pool.query(`UPDATE users SET role='admin' WHERE id=$1::uuid`, [admin.id]);
+    const target = await signup('delete-target');
+    await request(app).post('/api/datasets').set(target.auth).send(ds('delete_ds'));
+    await request(app).post('/api/dashboards').set(target.auth).send({ id: 'delete_dash', name: 'Delete me' });
+
+    const deleted = await request(app).delete(`/api/admin/users/${target.id}`).set(admin.auth);
+    expect(deleted.status).toBe(200);
+    expect((await pool.query(`SELECT 1 FROM users WHERE id=$1::uuid`, [target.id])).rows).toHaveLength(0);
+    expect((await pool.query(`SELECT 1 FROM workspaces WHERE owner_id=$1::uuid`, [target.id])).rows).toHaveLength(0);
+
+    const audit = await request(app).get('/api/admin/audit').set(admin.auth);
+    expect(audit.status).toBe(200);
+    expect(JSON.stringify(audit.body.entries)).toContain('user.deleted');
   });
 });
 
@@ -195,6 +260,36 @@ describe('tenant isolation', () => {
 });
 
 describe('datasets', () => {
+  it('enforces Basic spreadsheet count, shape, and file-size limits', async () => {
+    const countUser = await signup('basic_count');
+    for (let index = 0; index < 3; index += 1) {
+      const saved = await request(app).post('/api/datasets').set(countUser.auth).send(ds(`basic_ds_${index}`));
+      expect(saved.status).toBe(201);
+    }
+    expect((await request(app).post('/api/datasets').set(countUser.auth).send(ds('basic_ds_4'))).status).toBe(403);
+
+    const rowsUser = await signup('basic_rows');
+    const tooManyRows = Array.from({ length: 100_001 }, () => ({ a: 1 }));
+    const rowsResponse = await request(app).post('/api/datasets').set(rowsUser.auth).send({
+      id: 'too_many_rows', name: 'Too many rows', columns: [{ name: 'a', type: 'number' }], data: tooManyRows,
+    });
+    expect(rowsResponse.status).toBe(403);
+
+    const columnsUser = await signup('basic_columns');
+    const columns = Array.from({ length: 11 }, (_, index) => ({ name: `c${index}`, type: 'number' }));
+    const columnsResponse = await request(app).post('/api/datasets').set(columnsUser.auth).send({
+      id: 'too_many_columns', name: 'Too many columns', columns, data: [{}],
+    });
+    expect(columnsResponse.status).toBe(403);
+
+    const sizeUser = await signup('basic_size');
+    const sizeResponse = await request(app).post('/api/datasets').set(sizeUser.auth).send({
+      ...ds('too_large_file'),
+      sourceFileSizeBytes: 100 * 1024 * 1024 + 1,
+    });
+    expect(sizeResponse.status).toBe(403);
+  });
+
   it('keeps client ids stable and does not duplicate on repeated saves', async () => {
     const u = await signup('stable');
     for (let i = 0; i < 3; i++) await request(app).post('/api/datasets').set(u.auth).send(ds('ds_123', { name: `v${i}` }));
@@ -305,10 +400,55 @@ describe('datasets', () => {
 });
 
 describe('dashboards and models', () => {
+  it('enforces Basic dashboard, report, and 3D chart limits', async () => {
+    const dashboardUser = await signup('basic_dashboards');
+    for (let index = 0; index < 2; index += 1) {
+      const saved = await request(app).post('/api/dashboards').set(dashboardUser.auth).send({
+        id: `basic_dashboard_${index}`, name: `Dashboard ${index}`, type: 'dashboard', canvas: {}, widgets: [],
+      });
+      expect(saved.status).toBe(200);
+    }
+    expect((await request(app).post('/api/dashboards').set(dashboardUser.auth).send({
+      id: 'basic_dashboard_3', name: 'Dashboard 3', type: 'dashboard', canvas: {}, widgets: [],
+    })).status).toBe(403);
+
+    const reportUser = await signup('basic_reports');
+    for (let index = 0; index < 2; index += 1) {
+      const saved = await request(app).post('/api/dashboards').set(reportUser.auth).send({
+        id: `basic_report_${index}`, name: `Report ${index}`, type: 'report', canvas: {}, widgets: [],
+      });
+      expect(saved.status).toBe(200);
+    }
+    expect((await request(app).post('/api/dashboards').set(reportUser.auth).send({
+      id: 'basic_report_3', name: 'Report 3', type: 'report', canvas: {}, widgets: [],
+    })).status).toBe(403);
+
+    const chartUser = await signup('basic_3d');
+    const chartResponse = await request(app).post('/api/dashboards').set(chartUser.auth).send({
+      id: 'basic_3d_dashboard',
+      name: '3D chart',
+      type: 'dashboard',
+      canvas: {},
+      widgets: [{ id: 'chart_3d', type: 'scatter3d', category: '3d' }],
+    });
+    expect(chartResponse.status).toBe(403);
+  });
+
   it('round-trips a dashboard payload under its client id and deletes it', async () => {
     const u = await signup('dash');
-    const body = { id: 'dash_1', name: 'Sales', widgets: [{ id: 'w1', type: 'kpi' }], canvas: { width: 1920 }, globalFilters: [] };
-    await request(app).post('/api/dashboards').set(u.auth).send(body);
+    const body = {
+      id: 'dash_1',
+      name: 'Sales',
+      description: 'Executive sales dashboard',
+      thumbnail: 'dashboard',
+      usedFor: 'Operational reporting',
+      widgets: [{ id: 'w1', type: 'kpi', config: { metric: 'Revenue' } }],
+      canvas: { width: 1920, height: 1080 },
+      globalFilters: [],
+    };
+    const saved = await request(app).post('/api/dashboards').set(u.auth).send(body);
+    expect(saved.status).toBe(200);
+    expect(saved.body.dashboard).toMatchObject({ id: 'dash_1', name: 'Sales', thumbnail: 'dashboard' });
     await request(app).post('/api/dashboards').set(u.auth).send({ ...body, name: 'Sales v2' });
     const list = (await request(app).get('/api/dashboards').set(u.auth)).body.dashboards;
     expect(list).toHaveLength(1);
@@ -317,7 +457,16 @@ describe('dashboards and models', () => {
     expect((await request(app).get('/api/dashboards/dash_1').set(u.auth)).status).toBe(404);
     expect((await request(app).delete('/api/dashboards/dash_1').set(u.auth)).status).toBe(404);
   });
-
+  it('rejects oversized dashboard fields instead of reaching PostgreSQL', async () => {
+    const u = await signup('dash_invalid');
+    const res = await request(app).post('/api/dashboards').set(u.auth).send({
+      id: 'dash_invalid',
+      name: 'Invalid dashboard',
+      thumbnail: 'x'.repeat(33),
+    });
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('validation_error');
+  });
   it('round-trips a data model', async () => {
     const u = await signup('model');
     await request(app).post('/api/models').set(u.auth).send({ id: 'model_1', name: 'M', factTables: [{ id: 'f' }] });

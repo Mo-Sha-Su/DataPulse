@@ -306,6 +306,66 @@ export const migrations: Migration[] = [
       CREATE INDEX IF NOT EXISTS forecasts_running_idx ON forecasts (workspace_id, status) WHERE status = 'running';
     `,
   },
+  {
+    id: '006_admin',
+    sql: `
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS role varchar;
+      UPDATE users
+      SET role = CASE
+        WHEN lower(trim(COALESCE(role, ''))) IN ('admin', 'analyst', 'developer', 'viewer')
+          THEN lower(trim(role))
+        ELSE 'analyst'
+      END;
+      ALTER TABLE users ALTER COLUMN role SET DEFAULT 'analyst';
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS status varchar;
+      UPDATE users SET status = 'active' WHERE status IS NULL OR lower(trim(status)) NOT IN ('active', 'suspended');
+      UPDATE users SET status = lower(trim(status)) WHERE status IS NOT NULL;
+      ALTER TABLE users ALTER COLUMN status SET DEFAULT 'active';
+      ALTER TABLE users ALTER COLUMN status SET NOT NULL;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login_at timestamptz;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS suspended_at timestamptz;
+
+      CREATE TABLE IF NOT EXISTS admin_audit_log (
+        id uuid PRIMARY KEY,
+        actor_id uuid,
+        actor_email varchar,
+        action varchar NOT NULL,
+        target_user_id uuid,
+        target_email varchar,
+        details jsonb NOT NULL DEFAULT '{}'::jsonb,
+        ip varchar,
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX IF NOT EXISTS admin_audit_log_created_idx ON admin_audit_log (created_at DESC);
+    `,
+  },
+  {
+    id: '007_remove_forecast_studio',
+    sql: `
+      DROP TABLE IF EXISTS forecast_scenarios CASCADE;
+      DROP TABLE IF EXISTS forecast_results CASCADE;
+      DROP TABLE IF EXISTS forecasts CASCADE;
+    `,
+  },
+  {
+    id: '008_widen_dashboard_thumbnail',
+    sql: `
+      ALTER TABLE dashboards ALTER COLUMN thumbnail TYPE TEXT;
+    `,
+  },
+  {
+    id: '009_customer_plan',
+    sql: `
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS plan varchar(32);
+      UPDATE users
+      SET plan = CASE
+        WHEN lower(trim(COALESCE(plan, ''))) IN ('basic', 'upgrade', 'enterprise') THEN lower(trim(plan))
+        ELSE 'basic'
+      END;
+      ALTER TABLE users ALTER COLUMN plan SET DEFAULT 'basic';
+      ALTER TABLE users ALTER COLUMN plan SET NOT NULL;
+    `,
+  },
 ];
 
 const LOCK_KEY = 727_001; // arbitrary app-wide advisory lock id

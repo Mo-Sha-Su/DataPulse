@@ -66,6 +66,8 @@ export interface DataLabCloseOptions {
 interface Props {
   initialDatasets: Dataset[];
   availableDatasets?: Dataset[];
+  plan?: string;
+  existingDatasetCount?: number;
   targetDatasetId?: string;
   onApplyAndClose: (updatedDatasets: Dataset[], options?: DataLabCloseOptions) => void;
   onClose: (options?: DataLabCloseOptions) => void;
@@ -75,6 +77,8 @@ interface Props {
 export const DataCleaningEditorPage: React.FC<Props> = ({
   initialDatasets,
   availableDatasets,
+  plan = 'basic',
+  existingDatasetCount,
   targetDatasetId,
   onApplyAndClose,
   onClose,
@@ -1598,6 +1602,8 @@ export const DataCleaningEditorPage: React.FC<Props> = ({
         <DatasetImportModal
           isOpen={isImportModalOpen}
           onClose={() => setIsImportModalOpen(false)}
+          plan={plan}
+          existingDatasetCount={existingDatasetCount ?? hubDatasets.length}
           onDatasetImported={handleImportedDataset}
         />
       )}

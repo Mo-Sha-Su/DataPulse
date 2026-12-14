@@ -9,6 +9,7 @@ import { AnimatedBackground } from '../components/AnimatedBackground';
 import { Button, Card, EmptyState, FieldLabel, Input, Modal, PageHeader, Segmented, Select, Textarea } from '../ui';
 import { hasActiveDataModel } from '../utils/semanticQueryEngine';
 import { useLanguage } from '../i18n/LanguageContext';
+import { BASIC_PLAN_LIMITS, isBasicPlan } from '../utils/planLimits';
 import {
   Plus,
   LayoutGrid,
@@ -24,16 +25,17 @@ import {
   BarChart3,
   ArrowRight,
   UploadCloud,
-  TrendingUp,
   CheckCircle2,
   Database,
+  Grid2X2,
+  List,
 } from 'lucide-react';
 
 interface Props {
   currentUser: User | null;
   onLogout: () => void;
   onOpenDashboard: (dashboardId: string) => void;
-  onNavigate: (page: 'home' | 'login' | 'signup' | 'dashboard_hub' | 'bench' | 'sample_graphs' | 'data_hub' | 'forecasts', dashboardId?: string) => void;
+  onNavigate: (page: 'home' | 'login' | 'signup' | 'dashboard_hub' | 'bench' | 'sample_graphs' | 'data_hub', dashboardId?: string) => void;
   globalDatasets?: Dataset[];
 }
 
@@ -46,21 +48,25 @@ export const DashboardHubPage: React.FC<Props> = ({
 }) => {
   const { t, tPlural, formatDate: contextFormatDate } = useLanguage();
   const [dashboards, setDashboards] = useState<DashboardState[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [dbError, setDbError] = useState<string | null>(null);
 
   useEffect(() => {
+    setIsLoading(true);
     fetchDashboardsFromDb()
       .then((items) => {
         setDashboards(items);
         setDbError(null);
       })
-      .catch((e) => setDbError(e?.message || t('hubLoadErrorFallback')));
+      .catch((e) => setDbError(e?.message || t('hubLoadErrorFallback')))
+      .finally(() => setIsLoading(false));
   }, []);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [dateFilter, setDateFilter] = useState<'all' | 'today' | 'week' | 'month' | 'year'>('all');
   const [typeFilter, setTypeFilter] = useState<'all' | 'dashboard' | 'report'>('all');
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest' | 'name'>('newest');
+  const [directoryView, setDirectoryView] = useState<'grid' | 'list'>('grid');
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [dashboardToDelete, setDashboardToDelete] = useState<DashboardState | null>(null);
@@ -74,6 +80,18 @@ export const DashboardHubPage: React.FC<Props> = ({
   const [selectedDsIds, setSelectedDsIds] = useState<string[]>([]);
 
   const openCreateWithType = (type: ProjectType) => {
+    if (isBasicPlan(currentUser?.plan)) {
+      const count = dashboards.filter((dashboard) => {
+        const preset = dashboard.canvas?.presetName?.toLowerCase() || '';
+        const isReport = dashboard.type === 'report' || /report|a3|a4|letter/.test(preset);
+        return isReport === (type === 'report');
+      }).length;
+      const limit = type === 'report' ? BASIC_PLAN_LIMITS.reports : BASIC_PLAN_LIMITS.dashboards;
+      if (count >= limit) {
+        setDbError(t(type === 'report' ? 'basicReportLimit' : 'basicDashboardLimit'));
+        return;
+      }
+    }
     setNewProjectType(type);
     setCanvasPreset(type === 'report' ? 'a4_portrait' : '1920x1080');
     setIsCreateModalOpen(true);
@@ -331,20 +349,6 @@ export const DashboardHubPage: React.FC<Props> = ({
                 <p className="text-xs text-slate-500 truncate">{t('hubQaReportDesc')}</p>
               </div>
             </button>
-
-            <button
-              type="button"
-              onClick={() => onNavigate('forecasts')}
-              className="p-4 rounded-2xl bg-white border border-slate-200/90 hover:border-sky-300 shadow-lift transition-all text-start flex items-center gap-3.5 group cursor-pointer"
-            >
-              <span className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 grid place-items-center shrink-0 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
-                <TrendingUp className="w-5 h-5" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-navy-900 truncate">{t('hubQaForecastTitle')}</p>
-                <p className="text-xs text-slate-500 truncate">{t('hubQaForecastDesc')}</p>
-              </div>
-            </button>
           </div>
         </section>
 
@@ -440,6 +444,27 @@ export const DashboardHubPage: React.FC<Props> = ({
                 <ArrowUpDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                 <span>{t('sortBy')}: {sortOrder === 'newest' ? t('sortNewest') : sortOrder === 'oldest' ? t('sortOldest') : t('sortName')}</span>
               </button>
+
+              <div className="h-9 p-1 flex items-center gap-0.5 bg-slate-100 border border-slate-200 rounded-xl" aria-label="Directory view">
+                <button
+                  type="button"
+                  onClick={() => setDirectoryView('grid')}
+                  aria-pressed={directoryView === 'grid'}
+                  className={`h-7 w-7 grid place-items-center rounded-lg transition-colors cursor-pointer ${directoryView === 'grid' ? 'bg-white text-sky-700 shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}
+                  title="Grid view"
+                >
+                  <Grid2X2 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDirectoryView('list')}
+                  aria-pressed={directoryView === 'list'}
+                  className={`h-7 w-7 grid place-items-center rounded-lg transition-colors cursor-pointer ${directoryView === 'list' ? 'bg-white text-sky-700 shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}
+                  title="List view"
+                >
+                  <List className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           </div>
 
@@ -449,7 +474,23 @@ export const DashboardHubPage: React.FC<Props> = ({
             </div>
           )}
 
-          {filteredDashboards.length === 0 ? (
+          {isLoading ? (
+            <div className={directoryView === 'grid' ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5' : 'flex flex-col gap-3'}>
+              {Array.from({ length: directoryView === 'grid' ? 8 : 5 }).map((_, index) => (
+                <div key={index} className="rounded-xl border border-slate-200/80 bg-white p-5 animate-pulse shadow-sm">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-slate-100" />
+                    <div className="w-16 h-5 rounded-md bg-slate-100" />
+                  </div>
+                  <div className="mt-4 space-y-2">
+                    <div className="h-4 w-2/3 rounded bg-slate-100" />
+                    <div className="h-3 w-1/2 rounded bg-slate-100" />
+                  </div>
+                  <div className="mt-5 h-8 rounded-lg bg-slate-50 border border-slate-100" />
+                </div>
+              ))}
+            </div>
+          ) : filteredDashboards.length === 0 ? (
             <EmptyState
               icon={<LayoutGrid className="w-6 h-6" />}
               title={dashboards.length === 0 ? t('nothingHereYet') : t('noMatches')}
@@ -459,13 +500,34 @@ export const DashboardHubPage: React.FC<Props> = ({
                   : t('createFirstDashboardDesc')
               }
               action={
-                <Button variant="primary" size="lg" icon={<Plus className="w-4 h-4" />} onClick={() => openCreateWithType('dashboard')}>
-                  {t('createACanvas')}
-                </Button>
+                dashboards.length === 0 ? (
+                  <div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-3 w-full max-w-2xl">
+                    {[
+                      { name: 'Executive KPI Overview', icon: BarChart3, type: 'dashboard' as ProjectType },
+                      { name: 'Sales Performance', icon: ArrowUpDown, type: 'dashboard' as ProjectType },
+                      { name: 'Operational Report', icon: FileText, type: 'report' as ProjectType },
+                    ].map((template) => (
+                      <button
+                        key={template.name}
+                        type="button"
+                        onClick={() => openCreateWithType(template.type)}
+                        className="min-h-24 p-4 rounded-xl bg-white border border-slate-200 text-start hover:border-sky-300 hover:bg-sky-50/40 transition-colors cursor-pointer"
+                      >
+                        <template.icon className="w-4 h-4 text-sky-600 mb-3" />
+                        <span className="block text-xs font-bold text-navy-900">{template.name}</span>
+                        <span className="block mt-1 text-[11px] text-slate-500">Start from a structured layout</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <Button variant="primary" size="lg" icon={<Plus className="w-4 h-4" />} onClick={() => openCreateWithType('dashboard')}>
+                    {t('createACanvas')}
+                  </Button>
+                )
               }
             />
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            <div className={directoryView === 'grid' ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5' : 'flex flex-col gap-3'}>
               {filteredDashboards.map((dash) => {
                 const isReportItem =
                   dash.type === 'report' ||
